@@ -21,31 +21,49 @@
   /* ---------- trace → 단계 ---------- */
   function build(trace, init) {
     const out = [];
-    let scheds = init.map((s) => s.slice()), queue = [], stack = [], sel = null, cur = null, round = 0, target = null, judge = null, awaiting = null, lastSel = null, detail = true, order = null, dst = null;
-    const add = (o) => out.push(Object.assign({ scheds, queue: queue.slice(), stack: stack.slice(), sel, cur, round, target, judge, ref: null, kind: "", newCount: 0, detail, order, dst: dst ? { days: dst.days.map((d) => d.slice()), temp: dst.temp.slice(), op: dst.op } : null }, o));
+    let scheds = init.map((s) => s.slice()), queue = [], cq = [], stack = [], sel = null, cur = null, round = 0, target = null, judge = null, awaiting = null, lastSel = null, detail = true, order = null, dst = null;
+    const add = (o) => out.push(Object.assign({ scheds, queue: queue.slice(), cq: cq.slice(), stack: stack.slice(), sel, cur, round, target, judge, ref: null, kind: "", newCount: 0, detail, order, dst: dst ? { days: dst.days.map((d) => d.slice()), temp: dst.temp.slice(), op: dst.op } : null }, o));
     const toDays = (flat) => { const days = []; let k = 0; S.PERIODS.forEach((n) => { days.push(flat.slice(k, k + n)); k += n; }); return days; };
-    const item = (it) => ({ a: it[0], b: it[1], sa: scheds[target][it[0]], sb: scheds[target][it[1]], cls: target });
     const skip = () => {
       if (!awaiting) return;
-      add({ phase: "queue", text: `후보 (${awaiting.a}, ${awaiting.b}) · ${S.slotLabel(awaiting.a)} ${awaiting.sa} ↔ ${S.slotLabel(awaiting.b)} ${awaiting.sb} 는 고정 칸이거나 교사 중복 등 편성 규칙을 어겨서 건너뜁니다. 큐의 다음 후보를 꺼냅니다.`, kind: "skip" });
+      add({ phase: "queue", text: `후보 (${awaiting.a}, ${awaiting.b}) · ${S.slotLabel(awaiting.a)} ${awaiting.sa} ↔ ${S.slotLabel(awaiting.b)} ${awaiting.sb} 는 고정 칸이거나 교사 중복 등 편성 규칙을 어겨서 건너뜁니다. 다음 후보로 넘어갑니다.`, kind: "skip" });
       awaiting = null;
     };
-    out.push({ phase: "init", text: "실행 시작 전: 초기 시간표 상태입니다. '실행 시작'을 누르면 실제 코드 실행 기록을 한 단계씩 재생합니다.", scheds, queue: [], stack: [], sel: null, cur: null, round: 0, target: null, judge: null, ref: null, kind: "", newCount: 0, detail: true, order: null, dst: null });
+    out.push({ phase: "init", text: "실행 시작 전: 초기 시간표 상태입니다. '실행 시작'을 누르면 실제 코드 실행 기록을 한 단계씩 재생합니다.", scheds, queue: [], cq: [], stack: [], sel: null, cur: null, round: 0, target: null, judge: null, ref: null, kind: "", newCount: 0, detail: true, order: null, dst: null });
     for (let k = 0; k < trace.length; k++) {
       const e = trace[k];
       switch (e.t) {
         case "round_start":
-          scheds = e.schedules; queue = []; stack = []; sel = null; cur = null; judge = null; awaiting = null; lastSel = null; round = e.r; target = null; order = null; dst = null;
-          detail = !(trace[k + 1] && trace[k + 1].t === "order");
+          scheds = e.schedules; queue = []; cq = []; stack = []; sel = null; cur = null; judge = null; awaiting = null; lastSel = null; round = e.r; target = null; order = null; dst = null;
+          detail = !!(trace[k + 1] && trace[k + 1].t !== "round_end");
           add({ phase: "round", text: detail ? `${e.r}라운드 시작: 세 학급의 점수를 계산하고 선택 정렬로 개선 순서를 정합니다.` : `${e.r}라운드 시작 (자세한 기록은 첫 ${DETAIL_NOTE}라운드만 보여 줍니다)` });
           break;
         case "order":
           order = e.order.slice();
           if (detail) add({ phase: "sort", text: `개선 순서: ${order.map((c) => CL(c)).join(" → ")} (점수가 낮은 학급부터 차례로 개선합니다)`, kind: "order" });
           break;
+        case "cq_push":
+          cq = e.side === "front" ? [e.cls].concat(cq) : cq.concat([e.cls]);
+          add({ phase: "queue", text: `학급 큐의 ${e.side === "front" ? "앞" : "뒤"}에 ${CL(e.cls)}을(를) 넣었습니다 (enqueue). 큐 길이 ${cq.length}`, kind: "enqueue" });
+          break;
+        case "cq_pop": {
+          cq = e.side === "back" ? cq.slice(0, -1) : cq.slice(1);
+          target = e.cls[0] != null ? e.cls[0] : e.cls;
+          add({ phase: "queue", text: `학급 큐의 ${e.side === "back" ? "맨 뒤" : "맨 앞(Front)"}에서 ${CL(target)}을(를) 꺼냈습니다 (dequeue, ${e.side === "back" ? "주의: 뒤에서 꺼내면 FIFO가 아니라 LIFO예요" : "FIFO"}). 이 학급의 시간표를 요일별 스택 5개로 개선합니다.`, kind: "dequeue" });
+          break;
+        }
+        case "cand": {
+          skip();
+          const t = scheds[target];
+          if (!t) break;
+          cur = { a: e.a, b: e.b, sa: t[e.a], sb: t[e.b], cls: target };
+          awaiting = cur;
+          add({ phase: "queue", text: `바꿔 볼 후보: ${CL(target)} ${S.slotLabel(e.a)} ${t[e.a]} ↔ ${S.slotLabel(e.b)} ${t[e.b]} (노란 점선 칸)`, kind: "cand" });
+          break;
+        }
         case "imp_end":
           skip();
-          add({ phase: "queue", text: `${CL(target)} 개선 탐색 종료: ${e.reason === "queue" ? "큐가 비어 더 이상 검토할 후보가 없습니다." : `시도 횟수 상한(${e.tries}번)에 도달했습니다. 큐에는 후보가 ${e.qlen}개 남았습니다.`}`, kind: "end" });
+          add({ phase: "queue", text: `${CL(target)} 개선 탐색 종료: ${e.reason === "pairs" ? `바꿔 볼 수 있는 후보를 모두 검토했습니다 (시도 ${e.tries}번).` : `시도 횟수 상한(${e.tries}번)에 도달했습니다.`}`, kind: "end" });
           break;
         case "d_op": {
           awaiting = null;
@@ -84,25 +102,8 @@
         case "imp_start":
           target = e.target; queue = []; stack = []; cur = null; judge = null; awaiting = null;
           dst = { days: toDays(e.cur), temp: [], op: null };
-          add({ phase: "queue", text: `${CL(target)} 시간표를 월~금 5개의 스택으로 나누고, 바꿔 볼 후보 (칸 a, 칸 b)를 찾아 큐에 줄 세웁니다.` });
+          add({ phase: "queue", text: `${CL(target)} 시간표를 월~금 요일별 스택 5개로 관리합니다 (1교시가 BOTTOM, 마지막 교시가 TOP). 바꿔 볼 두 칸 후보를 하나씩 검토합니다.` });
           break;
-        case "q_push": {
-          const group = [e];
-          while (trace[k + 1] && trace[k + 1].t === "q_push" && trace[k + 1].side === e.side) group.push(trace[++k]);
-          const its = group.map((g) => item(g.item));
-          queue = e.side === "front" ? its.concat(queue) : queue.concat(its);
-          add({ phase: "queue", text: `큐의 ${e.side === "front" ? "앞" : "뒤"}쪽에 개선 후보 ${its.length}개를 추가했습니다 (enqueue). 예: (${its[0].a}, ${its[0].b}) ${its[0].sa} ↔ ${its[0].sb}${its.length > 1 ? " 외 " + (its.length - 1) + "개" : ""}. 현재 큐 길이 ${queue.length}`, newCount: its.length, kind: "enqueue" });
-          break;
-        }
-        case "q_pop": {
-          skip();
-          judge = null;
-          const it = item(e.item);
-          if (e.side === "back") queue = queue.slice(0, -1); else queue = queue.slice(1);
-          cur = it; awaiting = it;
-          add({ phase: "queue", text: `큐의 ${e.side === "back" ? "맨 뒤" : "맨 앞"}에서 후보 (${it.a}, ${it.b})를 꺼냈습니다 (${e.side === "back" ? "주의: 뒤에서 꺼내면 큐(FIFO)가 아니라 스택(LIFO)처럼 동작해요" : "FIFO: 먼저 들어온 후보가 먼저 나옵니다"}). 이제 ${CL(target)} ${S.slotLabel(it.a)}(${it.sa})와 ${S.slotLabel(it.b)}(${it.sb})를 바꿔도 되는지 검사합니다. (노란 점선 칸)`, kind: "dequeue" });
-          break;
-        }
         case "s_push":
           awaiting = null;
           stack = stack.concat([{ a: cur ? cur.a : null, b: cur ? cur.b : null, cls: target, before: e.item, size: e.size }]);
@@ -135,11 +136,11 @@
           break;
         }
         case "round_end":
-          if (e.ok) scheds = e.schedules;
+          scheds = scheds.map((s, c) => (c === e.target ? e.schedules[c] : s));
           judge = null; cur = null;
           if (e.target != null) target = e.target;
           add({ phase: "round", text: e.ok ? `${e.r}라운드 ${CL(e.target)}: ${e.changed ? "시간표가 개선되어 반영되었습니다." : "시간표에 변화가 없었습니다."}` : `${e.r}라운드 ${CL(e.target)}: 수정안이 편성 규칙을 위반해 취소했습니다 → ${e.error}`, kind: "roundend" });
-          dst = null; queue = []; stack = [];
+          dst = null; queue = []; stack = []; cq = [];
           break;
       }
     }
@@ -172,7 +173,7 @@
     $("#vzCand").onclick = () => {
       pause();
       let k = idx + 1;
-      while (k < steps.length - 1 && !(steps[k].kind === "dequeue" || steps[k].phase === "round")) k++;
+      while (k < steps.length - 1 && !(steps[k].kind === "cand" || steps[k].kind === "dequeue" || steps[k].phase === "round")) k++;
       go(k);
     };
     $("#vzFinal").onclick = () => { pause(); go(steps.length - 1); };
@@ -221,7 +222,8 @@
       out.push("개선 대상");
       if (st.kind === "push") out.push(`스택 push (높이 ${st.stack.length})`);
       else if (st.kind === "pop") out.push(`스택 pop → 복원 (높이 ${st.stack.length})`);
-      else if (st.kind === "dequeue") out.push("큐에서 후보 꺼냄");
+      else if (st.kind === "dequeue") out.push("큐에서 꺼낸 학급");
+      else if (st.kind === "cand") out.push("후보 검토");
       else if (st.kind === "skip") out.push("후보 건너뜀");
       else if (st.kind === "keep") out.push("점수 개선 → 유지");
       else if (st.kind === "revert") out.push("개선 안 됨 → 복원 예정");
@@ -240,8 +242,8 @@
       ["#vzNext", "#vzCand", "#vzFinal"].forEach((s) => (q(s).disabled = idx >= steps.length - 1));
       q("#vzPrev").disabled = idx <= 0;
       q("#vzMsg").innerHTML = `<b>${st.phase === "init" ? "준비" : st.phase === "final" ? "완료" : { sort: "선택 정렬", queue: "큐", stack: "스택", dstack: "요일 스택", swap: "과목 이동", judge: "점수 판정", round: "라운드" }[st.phase] || "현재 단계"}</b> ${esc(st.text)}`;
-      const qn = st.queue.slice(0, 4).map((it) => `(${it.a},${it.b})`).join(" ");
-      q("#vzInfo").innerHTML = (st.order ? `개선 순서 <b>${st.order.map((c) => (c === st.target && st.phase !== "round" ? `<u>${esc(CL(c))}</u>` : esc(CL(c)))).join(" → ")}</b> &nbsp;|&nbsp; ` : "") + `큐(FIFO) 길이 <b>${st.queue.length}</b>${qn ? " · 앞쪽 " + esc(qn) + (st.queue.length > 4 ? " …" : "") : ""} &nbsp;|&nbsp; 스택(LIFO) 높이 <b>${st.stack.length}</b>` +
+      const qn = st.cq.map((c) => CL(c)).join(" → ");
+      q("#vzInfo").innerHTML = (st.order ? `개선 순서 <b>${st.order.map((c) => (c === st.target && st.phase !== "round" ? `<u>${esc(CL(c))}</u>` : esc(CL(c)))).join(" → ")}</b> &nbsp;|&nbsp; ` : "") + `학급 큐(FIFO) Front→Back <b>${qn || "비어 있음"}</b> &nbsp;|&nbsp; 현재 학급 <b>${st.target != null && st.phase !== "init" && st.phase !== "final" ? esc(CL(st.target)) : "-"}</b> &nbsp;|&nbsp; 스택(LIFO) 높이 <b>${st.stack.length}</b>` +
         (st.judge ? ` &nbsp;|&nbsp; <span class="${st.judge.improved ? "ok-t" : "bad-t"}">${esc(CL(st.target))} ${st.judge.best}점 → ${st.judge.score}점 ${st.judge.improved ? "개선 ✔" : "개선 안 됨 ✘"}</span>` : "") +
         ` &nbsp;|&nbsp; 평균 ${ev.avg} (초기 ${ev0.avg}) · 표준편차 ${ev.sd} (초기 ${ev0.sd})`;
     }
@@ -285,7 +287,7 @@
           const ghost = hit && op.op === "pop" ? `<div class="vz-it vz-out">${esc(op.subj)}</div>` : "";
           return `<div class="vz-col${isTemp ? " tmp" : ""}${hit ? " act" : ""}"><div class="vz-cap">${label} <span class="muted">(${arr.length})</span></div>${ghost}${cells || '<div class="vz-empty">비어 있음</div>'}</div>`;
         };
-        const html = `<div class="vz-stacks"><div class="vz-stt small"><b>요일별 스택</b> · 아래가 1교시, TOP이 맨 위 &nbsp;|&nbsp; <b>임시 스택</b>은 교환 중 과목을 잠시 보관</div><div class="vz-cols">${st.dst.days.map((a, d) => col(a, S.DAYS[d], d, false)).join("")}${col(st.dst.temp, "임시", -1, true)}</div></div>`;
+        const html = `<div class="vz-stacks"><div class="vz-stt small"><b>요일별 스택</b> · 아래가 BOTTOM(1교시), 맨 위가 TOP(마지막 교시) &nbsp;|&nbsp; <b>임시 스택</b>은 교환 중 과목을 잠시 보관</div><div class="vz-cols">${st.dst.days.map((a, d) => col(a, S.DAYS[d], d, false)).join("")}${col(st.dst.temp, "임시", -1, true)}</div></div>`;
         sc.insertAdjacentHTML("beforeend", html);
       }
     }

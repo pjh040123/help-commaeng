@@ -28,7 +28,7 @@ const checklist = [
   let r = await runner.run({ code: empty.code, mode: "4", init, checklist });
   console.log("blank run ok?", r.ok, r.error && r.error.kind);
 
-  const bad = T4.assemble(Object.assign({}, SOL, { 3: "order[i] = (" }));
+  const bad = T4.assemble(Object.assign({}, SOL, { 1: "order[i] = (" }));
   r = await runner.run({ code: bad.code, mode: "4", init, checklist });
   console.log("syntax err line->blank:", r.error && r.error.line, bad.map[r.error.line - 1]);
 

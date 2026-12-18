@@ -21,7 +21,7 @@ const sol = require("./solution4.js");
   await p.click("#run4");
   console.log("빈칸 오류:", (await p.locator("#err4").innerText()).slice(0, 50));
   const areas = p.locator("#editor4 textarea.bin");
-  for (let i = 0; i < 9; i++) await areas.nth(i).fill(sol[i + 1]);
+  for (let i = 0; i < 5; i++) await areas.nth(i).fill(sol[i + 1]);
   await p.click("#run4");
   await p.waitForSelector("#result4 table.eval", { timeout: 60000 });
 await p.waitForSelector("#vzMsg b", { timeout: 20000 });

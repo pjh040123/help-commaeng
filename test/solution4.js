@@ -1,12 +1,8 @@
-/* ???? ?? (??? ???? ??? ??) */
+/* 4차시 정답 (테스트용, 학생 화면에는 공개하지 않음) */
 module.exports = {
   "1": "if scores[order[j]] < scores[order[min_idx]]:\n    min_idx = j",
   "2": "order[i], order[min_idx] = order[min_idx], order[i]",
-  "3": "if is_hard(current[target][a]):\n    queue.append((a, b))",
-  "4": "a, b = queue.popleft()",
-  "5": "history.append(list(current[target]))",
-  "6": "current[target] = history.pop()",
-  "7": "temp.append(stack.pop())",
-  "8": "old = stack.pop()\nstack.append(new_subject)",
-  "9": "stack.append(temp.pop())"
+  "3": "target = queue.popleft()",
+  "4": "temp.append(stack.pop())",
+  "5": "old = stack.pop()\nstack.append(new_subject)"
 };
