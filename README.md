@@ -7,7 +7,7 @@
 ## Vercel 배포
 1. 이 폴더를 GitHub에 올리거나 `npx vercel` 로 배포합니다. (Framework: Other — `vercel.json`이 빌드 설정을 포함)
 2. 빌드 시 `scripts/copy-pyodide.js` 가 파이썬 실행 환경(Pyodide)을 `public/pyodide`로 복사합니다. 브라우저에서 파이썬이 실행되므로 서버 부담이 없습니다.
-3. AI를 쓰려면 Vercel 프로젝트 Settings → Environment Variables 에 `AI_API_KEY`(필요 시 `AI_BASE_URL`, `AI_MODEL`)를 등록하고 재배포합니다. 키는 `api/ai.js` 서버리스 함수에서만 사용됩니다.
+3. AI를 쓰려면 Vercel 프로젝트 Settings → Environment Variables 에 `AI_GATEWAY_API_KEY`(Vercel AI Gateway 키; 모델은 `AI_MODEL=openai/gpt-4o-mini` 형식)를 등록하고 재배포합니다. 일반 OpenAI 호환 서비스는 `AI_API_KEY`+`AI_BASE_URL`을 씁니다. 키는 `api/ai.js` 서버리스 함수에서만 사용됩니다.
 
 ## 실행 (로컬)
 ```
