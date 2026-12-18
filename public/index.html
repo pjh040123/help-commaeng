@@ -52,23 +52,21 @@
           <h3>A. 정신건강 체크리스트 입력</h3>
           <span class="muted small">1차시에 모둠별로 만든 체크리스트를 입력하세요. 입력한 항목이 실제 평가 기준이 됩니다.</span>
         </div>
-        <div class="two-col">
-          <div>
-            <label class="lbl" for="chkText">체크리스트 (한 줄에 한 항목, 자연어로 자유롭게)</label>
-            <textarea id="chkText" rows="6" placeholder="예) 어려운 과목이 연속으로 배치되지 않도록 한다.&#10;예) 월요일과 금요일의 학업 부담이 지나치게 크지 않도록 한다."></textarea>
-            <div class="row gap wrap" style="margin-top:6px">
-              <button class="btn" id="chkConvert">평가 항목으로 변환 (키워드 규칙)</button>
-              <button class="btn" id="chkAI" disabled title="AI 연결이 필요합니다">AI로 변환</button>
-              <button class="btn ghost" id="chkExample">예시 불러오기</button>
-            </div>
-            <p class="small muted" id="chkNote">변환된 항목은 오른쪽 표에서 확인하고 직접 고칠 수 있습니다. 평가 유형(지표)을 바꾸면 점수 계산 방식이 달라집니다.</p>
-          </div>
+        <label class="lbl" for="chkText">체크리스트 (한 줄에 한 항목, 자연어로 자유롭게)</label>
+        <textarea id="chkText" rows="6" placeholder="우리 모둠이 만든 체크리스트를 여기에 입력하세요. (한 줄에 항목 하나씩)"></textarea>
+        <div class="row gap wrap" style="margin-top:6px">
+          <button class="btn primary" id="chkConvert">평가 항목으로 변환</button>
+          <button class="btn" id="chkAI" disabled title="AI 연결이 필요합니다">AI로 변환</button>
+          <button class="btn ghost" id="chkExample" title="입력창에 예시 문장을 채웁니다. 변환 버튼을 눌러야 평가 항목이 됩니다.">예시 문장 넣어 보기</button>
+        </div>
+        <p class="small muted" id="chkNote">작성을 마치고 '평가 항목으로 변환'을 누르면, 입력한 내용만 평가 항목이 됩니다. 변환 결과는 5차시에서도 함께 사용됩니다.</p>
+        <div id="chkResult" hidden>
+          <h4>변환된 평가 항목 <span class="muted small">(내용·중요도·평가 방식은 직접 고칠 수 있어요)</span></h4>
           <div class="table-wrap">
             <table class="data" id="chkTable">
-              <thead><tr><th>평가 항목</th><th>중요도(1~5)</th><th>평가 기준 / 설명</th><th>평가 유형</th><th></th></tr></thead>
+              <thead><tr><th>평가 항목</th><th>평가 기준</th><th>중요도(1~5)</th><th>평가 방식</th><th></th></tr></thead>
               <tbody></tbody>
             </table>
-            <button class="btn small-btn" id="chkAdd">+ 항목 추가</button>
           </div>
         </div>
       </div>
@@ -77,24 +75,22 @@
         <div class="card">
           <div class="card-head">
             <h3>B. 코드 편집 (빈칸 채우기)</h3>
-            <span class="muted small">______ 부분을 직접 코딩하세요</span>
+            <span class="muted small">노란 번호 빈칸에 Python 코드를 직접 입력하세요</span>
           </div>
           <div class="row gap wrap">
             <button class="btn primary" id="run4">▶ 코드 실행</button>
             <button class="btn" id="newInit4">🎲 새 초기 시간표</button>
-            <button class="btn ghost" id="reset4">코드 처음 상태로</button>
+            <button class="btn ghost" id="reset4">빈칸 모두 지우기</button>
           </div>
-          <div class="editor"><div class="gutter" id="gutter4"></div><textarea id="code4" spellcheck="false" wrap="off"></textarea></div>
+          <div id="editor4" class="code-editor" aria-label="Python 코드 편집기"></div>
           <div id="err4" class="errbox" hidden></div>
-          <h4>빈칸 설명과 힌트</h4>
-          <div id="blanks4"></div>
           <details class="api-help">
             <summary>사용할 수 있는 도우미 함수</summary>
             <ul class="small">
               <li><code>metric(schedule, 지표)</code> : 한 학급 시간표의 평가 지표 점수(0~100)</li>
               <li><code>can_swap(schedules, 학급, a, b)</code> : 두 칸을 바꿔도 교사 중복 등 규칙을 지키는지 검사</li>
               <li><code>swapped(schedule, a, b)</code> : 두 칸을 바꾼 새 시간표 리스트</li>
-              <li><code>make_swap_queue()</code> : 바꿔 볼 (a, b) 후보가 담긴 큐(deque)</li>
+              <li><code>swap_pairs()</code> : 바꿔 볼 (a, b) 후보 리스트 · <code>is_hard(과목)</code> : 어려운 과목인지</li>
               <li>시간표는 28칸 리스트입니다: 월 0~5, 화 6~10, 수 11~17, 목 18~22, 금 23~27 (<code>slot_name(i)</code>로 이름 확인)</li>
             </ul>
           </details>
@@ -113,10 +109,10 @@
         <h2>5차시 · 바이브코딩을 활용한 돌발상황 해결</h2>
         <p>갑작스러운 학교 상황이 발생했습니다! AI와 협력하여 학생들의 건강한 학교생활을 지킬 수 있는 시간표를 만들어 보세요.</p>
       </div>
-      <div class="grid3">
-        <div class="card col-problem">
+      <div class="t5top">
+        <div class="card" id="problemCard">
           <div class="card-head"><h3>문제 상황 및 조건</h3></div>
-          <div id="scenarios5"></div>
+          <div class="scroll"><div id="scenarios5"></div></div>
           <div class="row gap wrap add-scn">
             <select id="level5"><option value="">난이도 자동</option><option>기본</option><option>심화</option><option>도전</option></select>
             <button class="btn" id="addScn">＋ 돌발상황 추가</button>
@@ -129,32 +125,28 @@
           </div>
         </div>
 
-        <div class="card col-chat">
-          <div class="card-head"><h3>AI 대화창</h3><span class="muted small" id="aiState"></span></div>
+        <div class="card" id="promptCard">
+          <div class="card-head"><h3>AI 프롬프트 작성</h3><span class="muted small" id="aiState"></span></div>
           <div id="aiBanner" class="banner" hidden></div>
-          <div id="chat" class="chat"></div>
-          <div class="chat-input">
-            <textarea id="chatInput" rows="3" placeholder="예) 1반의 공수1 수업을 다른 요일로 옮겨줘.&#10;예) 이 조건을 만족하도록 시간표 생성 알고리즘을 변경해줘."></textarea>
-            <div class="row gap wrap" style="margin-top:6px">
-              <button class="btn primary" id="chatSend">보내기</button>
-              <button class="btn" id="ruleCheck" title="AI 없이 규칙 기반으로 현재 조건을 점검합니다">현재 조건 점검(규칙 기반)</button>
+          <div class="scroll">
+            <p class="small muted">9개 항목을 차례로 채워 AI에게 보낼 프롬프트를 완성하세요. 노란 빈칸은 실제 프롬프트 내용이 되고, 아래 입력창에 문장을 더 쓸 수 있어요.</p>
+            <div id="pcards"></div>
+            <details id="previewWrap"><summary>완성된 프롬프트 미리보기 (AI에게 이대로 전달돼요)</summary><div id="promptPreview" class="prompt-preview"></div></details>
+            <div class="row gap wrap" style="margin:8px 0">
+              <span class="small" id="pprog"></span>
+              <button class="btn primary" id="sendPrompt">AI에게 프롬프트 보내기</button>
+              <button class="btn" id="runDefault" title="AI 없이 기본 알고리즘으로 시간표를 개선합니다(AI가 아닙니다)">AI 없이 기본 알고리즘 실행(테스트용)</button>
             </div>
+            <div id="aiReply"></div>
+            <div id="err5" class="errbox" hidden></div>
+            <details id="codeWrap" hidden><summary>현재 적용된 코드 보기 (읽기 전용)</summary><pre class="prompt-preview" id="codeView"></pre></details>
           </div>
         </div>
+      </div>
 
-        <div class="card col-code">
-          <div class="card-head"><h3>코드 및 실행 결과</h3><span class="muted small" id="status5"></span></div>
-          <div class="row gap wrap">
-            <button class="btn primary" id="run5">▶ 현재 코드 실행</button>
-            <button class="btn ghost" id="undo5" disabled>이전 코드로 되돌리기</button>
-            <button class="btn ghost" id="reset5">기본 코드로</button>
-          </div>
-          <div id="proposal"></div>
-          <label class="lbl">현재 코드 (직접 수정할 수도 있어요)</label>
-          <div class="editor"><div class="gutter" id="gutter5"></div><textarea id="code5" spellcheck="false" wrap="off"></textarea></div>
-          <div id="err5" class="errbox" hidden></div>
-          <div id="result5"></div>
-        </div>
+      <div class="card t5res">
+        <div class="card-head"><h3>바이브코딩에 따른 시간표 변화</h3><span class="muted small" id="status5"></span></div>
+        <div id="result5"></div>
       </div>
 
       <div class="card" id="finalCard" hidden>
@@ -168,8 +160,8 @@
 <dialog id="guide">
   <h3>활동 안내</h3>
   <ol>
-    <li><b>4차시</b>: 체크리스트를 입력 → 코드의 빈칸을 채우고 실행 → 세 학급의 평균 점수를 높이고 점수 편차를 줄여 보세요.</li>
-    <li><b>5차시</b>: 돌발상황을 읽고 AI와 대화하며 코드를 고치세요. AI가 제안한 코드는 <b>승인해야만</b> 반영됩니다.</li>
+    <li><b>4차시</b>: 체크리스트를 입력하고 '평가 항목으로 변환' → 코드의 번호 빈칸(스택·큐·선택정렬)을 채우고 실행 → 세 학급의 평균 점수를 높이고 점수 편차를 줄여 보세요. 막히면 '컴맹 쌤이 도와줄게!'를 눌러 힌트를 보세요.</li>
+    <li><b>5차시</b>: 돌발상황과 조건을 읽고 9개 항목의 프롬프트를 작성해 AI에게 보내세요. AI가 제안한 코드는 <b>승인해야만</b> 실행되고, 결과를 확인한 뒤 최종 시간표로 반영할 수 있습니다.</li>
     <li>모든 시간표는 시수·교사 중복·고정 시간·이동수업 규칙을 <b>규칙 기반 검증</b>으로 확인하며, 위반하면 결과를 출력하지 않습니다.</li>
     <li>점수는 AI가 아니라 체크리스트와 시간표 배치를 분석하는 규칙으로 계산합니다.</li>
   </ol>
@@ -179,6 +171,7 @@
 <script src="js/schedule.js"></script>
 <script src="js/scenarios.js"></script>
 <script src="js/pycode.js"></script>
+<script src="js/template4.js"></script>
 <script src="js/pyrunner.js"></script>
 <script src="js/common.js"></script>
 <script src="js/tab4.js"></script>

@@ -125,3 +125,45 @@ dialog { border: 0; border-radius: 14px; max-width: 560px; padding: 22px; box-sh
 dialog::backdrop { background: rgba(15, 23, 42, .4); }
 .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #bfdbfe; border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 4px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- 4차시 코드 편집기 (빈칸 포함) ---- */
+.code-editor { background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; margin: 8px 0; max-height: 640px; overflow: auto; padding: 8px 0; font: 13px/1.6 "D2Coding", "Nanum Gothic Coding", Consolas, "Malgun Gothic", monospace; tab-size: 4; }
+.code-editor .cl { display: flex; min-width: max-content; }
+.code-editor .cl .no { flex: 0 0 38px; text-align: right; padding-right: 10px; color: #64748b; user-select: none; position: sticky; left: 0; background: #0f172a; }
+.code-editor .cl code { white-space: pre; background: transparent; border: 0; border-radius: 0; color: #e2e8f0; font: inherit; padding-right: 16px; }
+.code-editor .cl.blank { margin: 4px 0; min-width: 0; padding-right: 10px; }
+.code-editor .bwrap { background: #fffbeb; border: 2px solid #f59e0b; border-radius: 8px; padding: 6px 8px; flex: 1 1 auto; min-width: 0; box-sizing: border-box; }
+.code-editor .bhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 13px "Malgun Gothic", "Noto Sans KR", sans-serif; color: #78350f; margin-bottom: 4px; }
+.code-editor .bnum { background: #f59e0b; color: #fff; border-radius: 10px; padding: 0 8px; font-weight: 700; }
+.code-editor .bhead .help { margin-left: auto; font-size: 12px; padding: 3px 8px; background: #fff; }
+.code-editor textarea.bin { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; white-space: pre; background: #fff; color: #0f172a; border: 1px solid #fcd34d; border-radius: 6px; font: 13px/1.5 "D2Coding", Consolas, "Malgun Gothic", monospace; padding: 5px 8px; min-height: 40px; }
+.code-editor .hint { margin-top: 6px; background: #fff; border: 1px solid #fde68a; border-radius: 6px; padding: 6px 10px; font: 13px/1.55 "Malgun Gothic", "Noto Sans KR", sans-serif; color: #0f172a; white-space: normal; }
+.code-editor .hint p { margin: 4px 0; }
+
+/* ---- 평가표 ---- */
+table.eval td.notes ul { margin: 0; padding-left: 16px; font-size: 12.5px; }
+.ok-t { color: var(--ok); font-weight: 700; } .bad-t { color: var(--bad); font-weight: 700; } .mid-t { color: var(--warn); font-weight: 700; }
+
+/* ---- 5차시 레이아웃 ---- */
+.t5top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; margin-bottom: 16px; }
+.t5top > .card { margin: 0; display: flex; flex-direction: column; height: 760px; }
+.t5top .scroll { flex: 1; overflow: auto; min-height: 0; padding-right: 4px; }
+@media (max-width: 1000px) { .t5top { grid-template-columns: 1fr; } .t5top > .card { height: auto; max-height: 90vh; } }
+.sec { border-left: 3px solid var(--blue); background: var(--blue-l); border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 13.5px; }
+.sec h6 { margin: 0 0 2px; font-size: 13px; color: var(--blue-d); }
+.sec ul { margin: 2px 0; padding-left: 18px; }
+.sec.warn { border-color: var(--warn); background: #fffbeb; } .sec.bad { border-color: var(--bad); background: #fef2f2; }
+.pcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+.pcard.done { border-color: var(--ok); }
+.pcard h5 { margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 14.5px; }
+.pstat { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #e2e8f0; color: #475569; white-space: nowrap; }
+.pcard.done .pstat { background: #dcfce7; color: #166534; }
+.pcard .need { font-size: 13px; color: #334155; margin: 2px 0; }
+.pcard .guide { font-size: 12.5px; background: #f1f5f9; border-radius: 6px; padding: 5px 8px; margin: 4px 0; color: #475569; }
+.pbase { font-size: 14px; line-height: 2; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 6px 10px; margin: 4px 0; }
+.pbase input.pb { border: 0; border-bottom: 2px solid #f59e0b; background: #fffbeb; border-radius: 4px 4px 0 0; padding: 1px 6px; font: inherit; min-width: 90px; max-width: 100%; }
+.pbase input.pb.filled { border-bottom-color: var(--ok); background: #f0fdf4; }
+.pcard textarea.extra { width: 100%; box-sizing: border-box; min-height: 54px; resize: vertical; margin-top: 4px; }
+.prompt-preview { white-space: pre-wrap; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; font: 12px/1.5 "D2Coding", Consolas, "Malgun Gothic", monospace; max-height: 260px; overflow: auto; }
+.t5res h4 { margin: 14px 0 6px; }
+table.chg td, table.chg th { font-size: 13px; }

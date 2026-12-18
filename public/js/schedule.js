@@ -301,9 +301,47 @@
     [/균형|요일별|골고루|편차/, "day_balance"],
     [/몰리|집중|분산|특정\s*과목|하루/, "hard_spread"],
   ];
-  function guessMetric(text) { for (const [re, id] of KEYWORDS) if (re.test(text)) return id; return "hard_spread"; }
+  // 인식할 수 없는 문장은 임의의 기본값을 쓰지 않고 null을 돌려준다
+  function guessMetric(text) { for (const [re, id] of KEYWORDS) if (re.test(text)) return id; return null; }
+
+  /* ---------- 4차시 초기 시간표: 운영 규칙은 지키되 체크리스트 기준으로는 점수가 낮은 시간표 ---------- */
+  function classScore(f, items) {
+    const total = items.reduce((a, it) => a + it.importance, 0);
+    return items.reduce((a, it) => a + METRICS[it.metric].fn(f).score * it.importance, 0) / total;
+  }
+  function initOk(ev) {
+    return ev.hasItems && ev.avg <= 40 && Math.max(...ev.classScores) - Math.min(...ev.classScores) >= 10;
+  }
+  function makeInitial(checklist, start) {
+    let items = (checklist || []).filter((it) => METRICS[it.metric]).map((it) => ({ metric: it.metric, importance: Number(it.importance) || 1 }));
+    if (!items.length) items = METRIC_IDS.map((m) => ({ metric: m, importance: 1 }));
+    const real = (checklist || []).filter((it) => METRICS[it.metric]);
+    let best = null, bestScore = Infinity;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let T = start && attempt === 0 ? start.map((f) => f.slice()) : generate();
+      if (!T) return null;
+      const targets = shuffle([2 + Math.random() * 8, 20 + Math.random() * 8, 36 + Math.random() * 4], Math.random);
+      for (let c = 0; c < 3; c++) {
+        let cur = classScore(T[c], items);
+        for (let it = 0; it < 2500; it++) {
+          const a = Math.floor(Math.random() * N), b = Math.floor(Math.random() * N);
+          if (!canSwap(T, c, a, b)) continue;
+          const g = T[c].slice(); [g[a], g[b]] = [g[b], g[a]];
+          const s = classScore(g, items);
+          if (Math.abs(s - targets[c]) <= Math.abs(cur - targets[c]) || Math.random() < 0.01) { T[c] = g; cur = s; }
+        }
+      }
+      const ev = evaluate(T, real.length ? real : items);
+      const cost = Math.max(0, ev.avg - 40) * 10 + Math.max(0, 10 - (Math.max(...ev.classScores) - Math.min(...ev.classScores))) * 10 + ev.avg * 0.01;
+      if (cost < bestScore) { best = T; bestScore = cost; }
+      if (initOk(ev) && real.length) return T;
+      if (!real.length && ev.avg <= 40) return T;
+    }
+    return best;
+  }
 
   const api = { DAYS, PERIODS, SLOTS, N, CLASSES, SUBJECTS, SUBJECT_NAMES, HARD, MOBILE, FIXED, MAX_PER_DAY, METRICS, METRIC_IDS,
+    makeInitial, initOk, DAYS, PERIODS, SLOTS, N, CLASSES, SUBJECTS, SUBJECT_NAMES, HARD, MOBILE, FIXED, MAX_PER_DAY, METRICS, METRIC_IDS,
     isFixed, isHard, slotIdx, slotLabel, byDay, capAt, forbiddenAt, assignTeachers, validate, checkConstraints, countViolations,
     canSwap, generate, metricScore, evaluate, feedback, guessMetric };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sched = api;

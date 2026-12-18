@@ -1,7 +1,7 @@
 /* 공통 도우미: 상태 저장, 화면 조각(시간표/평가표), AI 호출, diff, 에디터 */
 (function (root) {
   const S = root.Sched;
-  const KEY = "cmss.v1";
+  const KEY = "cmss.v2";
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -14,7 +14,8 @@
     { name: "동일한 과목이 하루에 반복되지 않도록 한다", importance: 3, description: "같은 과목은 하루 1번", metric: "repeat" },
   ];
 
-  let state = { checklist: JSON.parse(JSON.stringify(EXAMPLES)), code4: root.PyCode.TEMPLATE4, code5: root.PyCode.DEFAULT5 };
+  // 체크리스트는 학생이 직접 입력하고 '평가 항목으로 변환'을 눌렀을 때만 만들어진다(기본값 없음)
+  let state = { checkText: "", checklist: [], blanks4: {}, prompt5: {} };
   try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* 무시 */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 무시 */ } };
 
@@ -66,15 +67,20 @@
     </div>`;
   }
 
+  const PASS = 80;
   function evalTableHTML(ev, prev) {
-    if (!ev.hasItems) return "<p class='muted'>체크리스트 항목이 없어 평가할 수 없습니다.</p>";
-    let h = "<div class='table-wrap'><table class='data'><thead><tr><th>평가 항목</th><th class='num'>중요도</th>" + S.CLASSES.map((c) => `<th class='num'>${c}</th>`).join("") + "</tr></thead><tbody>";
+    if (!ev.hasItems) return "<p class='muted'>체크리스트를 작성하고 '평가 항목으로 변환'을 눌러야 평가할 수 있습니다.</p>";
+    let h = "<div class='table-wrap'><table class='data eval'><thead><tr><th>평가 항목</th>" + S.CLASSES.map((c) => `<th class='num'>${c}</th>`).join("") + "<th>충족 여부</th><th>평가 근거 및 개선 의견</th></tr></thead><tbody>";
     ev.per.forEach((p, k) => {
       const pp = prev && prev.per[k] && prev.per[k].name === p.name ? prev.per[k] : null;
-      h += `<tr><td>${esc(p.name)}<br><span class="tag">${esc(S.METRICS[p.metric].label)}</span></td><td class="num">${p.importance}</td>` +
-        p.scores.map((s, c) => `<td class="num">${s}${deltaHTML(s, pp && pp.scores[c])}</td>`).join("") + "</tr>";
+      const okc = p.scores.map((s) => s >= PASS), n = okc.filter(Boolean).length;
+      const st = n === 3 ? "<span class='ok-t'>충족</span>" : n === 0 ? "<span class='bad-t'>미충족</span>"
+        : `<span class='mid-t'>일부 충족</span><br><small>(${okc.map((o, c) => (o ? S.CLASSES[c] : "")).filter(Boolean).join(", ")} 충족)</small>`;
+      const notes = p.scores.map((s, c) => (s >= PASS ? "" : `<li><b>${S.CLASSES[c]}</b>: ${esc(p.problems[c][0] || "기준에 조금 못 미칩니다")}${p.problems[c].length > 1 ? ` 외 ${p.problems[c].length - 1}건` : ""} → 다른 요일·교시와 바꿔 보세요.</li>`)).join("");
+      h += `<tr><td>${esc(p.name)}</td>` + p.scores.map((s, c) => `<td class="num">${s}${deltaHTML(s, pp && pp.scores[c])}</td>`).join("") +
+        `<td>${st}</td><td class="notes">${notes ? "<ul>" + notes + "</ul>" : `모든 학급이 기준(${PASS}점)을 충족합니다.`}</td></tr>`;
     });
-    h += `<tr><td><b>종합 점수</b></td><td></td>` + ev.classScores.map((s, c) => `<td class="num"><b>${s}</b>${deltaHTML(s, prev && prev.classScores[c])}</td>`).join("") + "</tr>";
+    h += `<tr><td><b>종합 점수</b></td>` + ev.classScores.map((s, c) => `<td class="num"><b>${s}</b>${deltaHTML(s, prev && prev.classScores[c])}</td>`).join("") + `<td colspan="2" class="small muted">평균 ${ev.avg}점 · 표준편차 ${ev.sd}</td></tr>`;
     return h + "</tbody></table></div>";
   }
 

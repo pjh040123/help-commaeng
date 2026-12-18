@@ -47,6 +47,12 @@ def make_swap_queue():
     random.shuffle(pairs)
     return deque(pairs)
 
+def swap_pairs():
+    """바꿔 볼 후보 (a, b)를 무작위로 섞은 리스트"""
+    pairs = [(a, b) for a in range(28) for b in range(a + 1, 28) if a not in FIXED and b not in FIXED]
+    random.shuffle(pairs)
+    return pairs
+
 def _guard(seconds):
     end = time.time() + seconds
     def tracer(frame, event, arg):
@@ -117,97 +123,6 @@ def _run(code, mode, init_json, checklist_json, rounds, seconds):
 _BASE = dict(globals())
 `;
 
-  const BLANK = "______________________________";
-
-  const TEMPLATE4 = String.raw`# 1. 과목별 시수 정보 (참고용)
-subjects = {
-    "공국1": 4, "공수1": 4, "공영1": 4,
-    "통사1": 3, "통과1": 3, "정보": 3,
-    "체육": 2, "미술": 2, "동아리": 2, "창체": 1
-}
-
-
-# 2. 체크리스트에 따른 시간표 평가  (schedule: 한 학급의 28칸 과목 리스트)
-def evaluate_schedule(schedule, checklist):
-    score = 0
-    total = sum(item["importance"] for item in checklist)   # 중요도의 합
-
-    for item in checklist:
-        # [빈칸 1] 이 항목의 점수(0~100)에 중요도 비율을 곱해 score에 더하세요.
-        ${BLANK}
-
-    return score
-
-
-# 3. 시간표 개선 대상 선택  (schedules: 1~3반 시간표 3개)
-def select_schedule(schedules, checklist):
-    scores = [evaluate_schedule(s, checklist) for s in schedules]
-    order = [0, 1, 2]                      # 학급 번호(0=1반, 1=2반, 2=3반)
-
-    # 선택정렬: 점수가 낮은 학급이 앞에 오도록 정렬합니다.
-    for i in range(len(order)):
-        min_idx = i
-        for j in range(i + 1, len(order)):
-            # [빈칸 2] order[j]의 점수가 order[min_idx]의 점수보다 낮으면 min_idx를 j로 바꾸세요.
-            ${BLANK}
-        order[i], order[min_idx] = order[min_idx], order[i]
-
-    target = order[0]                      # 점수가 가장 낮은 학급을 개선 대상으로
-    return target
-
-
-# 4. 시간표 개선  (target: 개선할 학급 번호)
-def improve_schedule(schedules, target, checklist):
-    current = [list(s) for s in schedules]
-    new_schedule = current[target]
-    best = evaluate_schedule(new_schedule, checklist)
-    queue = make_swap_queue()              # 큐: 서로 바꿔 볼 (칸 a, 칸 b) 후보들
-    moves = []                             # 스택: 실제로 적용한 교환 기록
-
-    tries = 0
-    while len(queue) > 0 and tries < 80:
-        tries += 1
-        # [빈칸 3-1] 큐의 맨 앞에서 후보 하나를 꺼내 a, b에 저장하세요.
-        a, b = ${BLANK}
-
-        if not can_swap(current, target, a, b):   # 교사 중복 등 규칙 위반이면 건너뜀
-            continue
-        candidate = swapped(new_schedule, a, b)
-        candidate_score = evaluate_schedule(candidate, checklist)
-
-        # [빈칸 3-2] 점수가 더 높아졌다면 교환을 적용하세요.
-        #   (best, new_schedule, current[target]을 갱신하고, 스택 moves에 (a, b)를 push)
-        ${BLANK}
-
-    print("적용한 교환(스택):", moves)
-    return new_schedule
-`;
-
-  const BLANKS = [
-    { id: "빈칸 1", title: "체크리스트 평가 기준 반영",
-      explain: "체크리스트의 각 항목은 평가 지표(metric)와 중요도(importance)를 가집니다. 지표 점수에 중요도 비율을 곱해 더하면 '가중 평균' 점수가 됩니다.",
-      hint: "metric(schedule, item[\"metric\"]) 는 0~100점을 돌려줍니다. 여기에 item[\"importance\"] / total 을 곱해 score에 += 하세요.",
-      answer: "score += metric(schedule, item[\"metric\"]) * item[\"importance\"] / total" },
-    { id: "빈칸 2", title: "선택정렬로 개선할 학급 선택",
-      explain: "선택정렬은 '남은 것 중 가장 작은 값의 위치(min_idx)'를 찾아 앞으로 보내는 정렬입니다. 점수가 가장 낮은 학급을 먼저 개선하면 학급 간 점수 편차가 줄어듭니다.",
-      hint: "if 조건문 안에서 scores[order[j]] 와 scores[order[min_idx]] 를 비교하고, 참이면 min_idx = j 로 바꿉니다(들여쓰기 주의!).",
-      answer: "if scores[order[j]] < scores[order[min_idx]]:\n                min_idx = j" },
-    { id: "빈칸 3-1", title: "큐에서 교환 후보 꺼내기",
-      explain: "큐(queue)는 먼저 들어온 것이 먼저 나오는(FIFO) 자료구조입니다. deque의 popleft()는 맨 앞 원소를 꺼냅니다.",
-      hint: "queue.popleft() 는 (a, b) 형태의 튜플을 돌려줍니다.",
-      answer: "queue.popleft()" },
-    { id: "빈칸 3-2", title: "점수가 좋아지면 교환 적용 + 스택에 기록",
-      explain: "스택(stack)은 나중에 들어온 것이 먼저 나오는(LIFO) 자료구조입니다. 파이썬 리스트의 append()가 push, pop()이 pop입니다. 기록해 두면 나중에 교환을 되돌릴 수 있어요.",
-      hint: "if candidate_score > best: 아래에 best, new_schedule, current[target] 을 갱신하고 moves.append((a, b)) 를 하세요.",
-      answer: "if candidate_score > best:\n            best = candidate_score\n            new_schedule = candidate\n            current[target] = candidate\n            moves.append((a, b))" },
-  ];
-
-  const SOLUTION4 = TEMPLATE4
-    .replace("# [빈칸 1] 이 항목의 점수(0~100)에 중요도 비율을 곱해 score에 더하세요.\n        " + BLANK, "# [빈칸 1] 완료\n        " + BLANKS[0].answer)
-    .replace("# [빈칸 2] order[j]의 점수가 order[min_idx]의 점수보다 낮으면 min_idx를 j로 바꾸세요.\n            " + BLANK, "# [빈칸 2] 완료\n            " + BLANKS[1].answer)
-    .replace("a, b = " + BLANK, "a, b = " + BLANKS[2].answer)
-    .replace("#   (best, new_schedule, current[target]을 갱신하고, 스택 moves에 (a, b)를 push)\n        " + BLANK, "#   (완료)\n        " + BLANKS[3].answer);
-
   const DEFAULT5 = String.raw`# 5차시: 시간표 재구성 프로그램
 # 이 코드는 AI와 대화하며 함께 고쳐 나갈 수 있습니다.
 # solve(schedules, checklist) 는 3개 학급의 시간표를 받아 조건을 만족하도록 바꾼 새 시간표를 돌려줍니다.
@@ -237,6 +152,6 @@ def solve(schedules, checklist):
     return current
 `;
 
-  root.PyCode = { PRELUDE, TEMPLATE4, BLANKS, SOLUTION4, DEFAULT5, BLANK };
+  root.PyCode = { PRELUDE, DEFAULT5 };
   if (typeof module !== "undefined" && module.exports) module.exports = root.PyCode;
 })(typeof window !== "undefined" ? window : globalThis);

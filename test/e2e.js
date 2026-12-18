@@ -1,37 +1,40 @@
+// 실행 전: npm i --no-save playwright, node server.js
 const { chromium } = require("playwright");
+const sol = require("./solution4.js");
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage();
+  const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
   const errs = [];
   p.on("pageerror", (e) => errs.push("PAGEERR " + e.message));
   p.on("console", (m) => { if (m.type() === "error") errs.push("CONSOLE " + m.text()); });
   await p.goto("http://localhost:3000/");
   await p.click("#startBtn");
-  console.log("tab4 tables:", await p.locator("#result4 table.tt").count());
-  // 빈칸 실행 -> 오류 안내
+  console.log("초기 안내:", (await p.locator("#result4").innerText()).includes("체크리스트 작성 후 평가 가능"));
+  console.log("변환표 숨김:", await p.locator("#chkResult").isHidden());
+  await p.click("#chkExample");
+  await p.click("#chkConvert");
+  console.log("변환 행:", await p.locator("#chkTable tbody tr").count());
+  console.log("초기 결과:", (await p.locator("#result4").innerText()).replace(/\s+/g, " ").slice(0, 160));
+  console.log("blanks:", await p.locator("#editor4 textarea.bin").count());
+  await p.locator("#editor4 .bhead button").first().click();
+  console.log("hint open:", await p.locator("#hint4-1").isVisible());
   await p.click("#run4");
-  console.log("blank err:", (await p.locator("#err4").innerText()).slice(0, 60));
-  // 정답 채우기
-  const sol = await p.evaluate(() => PyCode.SOLUTION4);
-  await p.fill("#code4", sol);
+  console.log("빈칸 오류:", (await p.locator("#err4").innerText()).slice(0, 50));
+  const areas = p.locator("#editor4 textarea.bin");
+  for (let i = 0; i < 7; i++) await areas.nth(i).fill(sol[i + 1]);
   await p.click("#run4");
-  await p.waitForFunction(() => /실행 결과/.test(document.querySelector("#result4").innerText), null, { timeout: 60000 });
-  console.log("kpi4:", (await p.locator("#result4 .kpis").innerText()).replace(/\n/g, " "));
-  // 5차시
-  await p.click('.tab-btn[data-tab="tab5"]');
+  await p.waitForSelector("#result4 table.eval", { timeout: 60000 });
+  console.log("실행 결과:", (await p.locator("#result4").innerText()).replace(/\s+/g, " ").slice(0, 160));
+  await p.screenshot({ path: "shot4.png", fullPage: true });
+  await p.click('[data-tab="tab5"]');
   await p.waitForSelector("#scenarios5 .scn");
-  console.log("scn:", await p.locator("#scenarios5 .scn h4").allInnerTexts());
-  await p.click("#run5");
-  await p.waitForFunction(() => /실행 결과/.test(document.querySelector("#result5").innerText) || !document.querySelector("#err5").hidden, null, { timeout: 60000 });
-  console.log("err5:", (await p.locator("#err5").innerText()).slice(0, 400));
-  console.log("err5:", (await p.locator("#err5").innerHTML()).slice(0, 600), await p.locator("#err5").getAttribute("hidden"));
-  console.log("status5:", await p.locator("#status5").innerText(), "| err:", await p.locator("#err5").isVisible());
-  console.log("result5 head:", (await p.locator("#result5 h4").first().innerText()), (await p.locator("#result5 .kpis").innerText()).replace(/\n/g, " "));
-  await p.click("#addScn");
-  await p.click("#ruleCheck");
+  console.log("카드:", await p.locator(".pcard").count(), "시나리오 섹션:", await p.locator("#scenarios5 .sec").count());
+  await p.click("#runDefault");
+  await p.waitForSelector("#commit5", { timeout: 60000 });
+  await p.click("#commit5");
   await p.click("#finalBtn");
-  console.log("final:", (await p.locator("#finalBody").innerText()).slice(0, 80).replace(/\n/g, " "));
+  await p.waitForSelector("#finalBody table");
   await p.screenshot({ path: "shot5.png", fullPage: true });
-  console.log("errors:", errs);
+  console.log("ERRORS:", errs);
   await b.close();
 })();
