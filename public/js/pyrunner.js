@@ -38,7 +38,7 @@
       // 파이썬에서 나온 결과도 항상 규칙 기반으로 다시 검증한다
       const v = S.validate(out.schedules);
       if (!v.ok) return { ok: false, validation: v.errors, stdout: out.stdout, log: out.log, schedules: out.schedules };
-      return { ok: true, schedules: out.schedules, log: out.log, stdout: out.stdout, constraintResults: S.checkConstraints(out.schedules, constraints) };
+      return { ok: true, schedules: out.schedules, log: out.log, stdout: out.stdout, trace: out.trace, constraintResults: S.checkConstraints(out.schedules, constraints) };
     }
 
     // 코드 문법만 검사 (AI 제안 코드 사전 검증용)

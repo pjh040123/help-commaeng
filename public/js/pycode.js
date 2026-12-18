@@ -53,14 +53,112 @@ def swap_pairs():
     random.shuffle(pairs)
     return pairs
 
+_TR = {"rec": False, "ev": []}   # 4차시 시각화용 실행 기록 (실제 실행 중에 쌓임)
+_DETAIL = 3                       # 앞의 몇 라운드를 자세히 기록할지
+
+def _emit(**kw):
+    if len(_TR["ev"]) < 40000:
+        _TR["ev"].append(kw)
+
+def _plain(x):
+    if isinstance(x, (tuple, list)):
+        return [_plain(v) for v in x]
+    if isinstance(x, (bool, int, float, str)) or x is None:
+        return x
+    return str(x)
+
+def _qdiff(old, new):
+    if len(new) > len(old):
+        k = len(new) - len(old)
+        if new[:len(old)] == old:
+            return ("push", "back", new[len(old):])
+        if new[k:] == old:
+            return ("push", "front", new[:k])
+        return ("push", "back", new[len(old):])
+    k = len(old) - len(new)
+    if old[k:] == new:
+        return ("pop", "front", old[:k])
+    if old[:len(new)] == new:
+        return ("pop", "back", old[len(new):])
+    return ("pop", "front", old[:k])
+
+def _mk_sel():
+    st = {"last": None}
+    def f(frame, event):
+        L = frame.f_locals
+        if "order" not in L or "scores" not in L:
+            return
+        order = _plain(list(L["order"]))
+        scores = [round(float(x), 1) for x in L["scores"]]
+        if event == "return":
+            _emit(t="sel_end", order=order, scores=scores)
+            return
+        key = (repr(L.get("i")), repr(L.get("j")), repr(L.get("min_idx")), repr(order))
+        if key != st["last"]:
+            st["last"] = key
+            _emit(t="sel", i=_plain(L.get("i")), j=_plain(L.get("j")), min_idx=_plain(L.get("min_idx")), order=order, scores=scores)
+    return f
+
+def _mk_imp():
+    st = {"init": False, "q": [], "hlen": 0, "htop": None, "cur": None, "judge": False}
+    def f(frame, event):
+        L = frame.f_locals
+        allc = L.get("current")
+        if allc is None:
+            return
+        tgt = L.get("target")
+        if not st["init"]:
+            st["init"] = True
+            st["cur"] = list(allc[tgt])
+            _emit(t="imp_start", target=tgt, cur=list(st["cur"]))
+        pending = st["judge"]
+        st["judge"] = False
+        q = L.get("queue")
+        if q is not None and len(q) != len(st["q"]):
+            new = [_plain(x) for x in q]
+            kind, side, items = _qdiff(st["q"], new)
+            for it in items:
+                _emit(t="q_" + kind, side=side, item=it, qlen=len(new))
+            st["q"] = new
+        restored = False
+        h = L.get("history")
+        if h is not None and len(h) != st["hlen"]:
+            if len(h) > st["hlen"]:
+                _emit(t="s_push", item=_plain(list(h[-1])), size=len(h))
+            else:
+                _emit(t="s_pop", item=st["htop"], size=len(h))
+                restored = True
+            st["hlen"] = len(h)
+            st["htop"] = _plain(list(h[-1])) if len(h) else None
+        c = list(allc[tgt])
+        if c != st["cur"]:
+            _emit(t="cur", before=st["cur"], after=c, reason="restore" if restored else "swap", a=_plain(L.get("a")), b=_plain(L.get("b")))
+            st["cur"] = c
+            if not restored:
+                st["judge"] = True
+        if pending and "score" in L:
+            _emit(t="judge", score=round(float(L["score"]), 1), best=round(float(L.get("best", 0)), 1))
+        if event == "return":
+            _emit(t="imp_end", reason="queue" if (q is not None and len(q) == 0) else "tries", tries=_plain(L.get("tries")), qlen=len(q) if q is not None else 0)
+    return f
+
 def _guard(seconds):
     end = time.time() + seconds
     def tracer(frame, event, arg):
         if frame.f_code.co_filename != "<학생코드>":
             return None
+        rec = None
+        if _TR["rec"]:
+            name = frame.f_code.co_name
+            rec = _mk_sel() if name == "select_schedule" else _mk_imp() if name == "improve_schedule" else None
         def local(frame, event, arg):
             if time.time() > end:
                 raise TimeoutError("실행 시간이 너무 오래 걸립니다. 무한 반복이 아닌지 확인하세요.")
+            if rec is not None:
+                try:
+                    rec(frame, event)
+                except Exception:
+                    pass
             return local
         return local
     return tracer
@@ -73,6 +171,8 @@ def _entry4(ns, init, checklist, rounds):
     schedules = [list(s) for s in init]
     log = []
     for r in range(1, rounds + 1):
+        _TR["rec"] = r <= _DETAIL
+        _emit(t="round_start", r=r, schedules=[list(s) for s in schedules])
         t = ns["select_schedule"]([list(s) for s in schedules], checklist)
         if isinstance(t, bool) or not isinstance(t, int) or not 0 <= t < 3:
             raise ValueError("select_schedule 은 0~2 사이의 정수(학급 번호)를 반환해야 합니다. 지금은 " + repr(t) + " 입니다.")
@@ -81,6 +181,8 @@ def _entry4(ns, init, checklist, rounds):
         trial = [list(s) for s in schedules]
         trial[t] = list(new)
         check = json.loads(_B.validateAll(json.dumps(trial, ensure_ascii=False)))
+        _emit(t="round_end", r=r, target=t, ok=bool(check["ok"]), changed=trial[t] != schedules[t],
+              error=(check["errors"][0] if not check["ok"] else ""), schedules=trial if check["ok"] else [list(s) for s in schedules])
         if check["ok"]:
             log.append(str(r) + "라운드: " + str(t + 1) + "반 " + ("개선 적용" if trial[t] != schedules[t] else "변화 없음"))
             schedules = trial
@@ -100,6 +202,8 @@ def _run(code, mode, init_json, checklist_json, rounds, seconds):
     buf = io.StringIO()
     ns = dict(_BASE)
     out = {}
+    _TR["ev"] = []
+    _TR["rec"] = False
     try:
         with redirect_stdout(buf):
             sys.settrace(_guard(seconds))
@@ -117,6 +221,9 @@ def _run(code, mode, init_json, checklist_json, rounds, seconds):
             if fr.filename == "<학생코드>":
                 line = fr.lineno
         out = {"error": {"kind": type(e).__name__, "line": line, "msg": str(e), "text": ""}}
+    _TR["rec"] = False
+    if mode == "4":
+        out["trace"] = _TR["ev"]
     out["stdout"] = buf.getvalue()
     return json.dumps(out, ensure_ascii=False)
 

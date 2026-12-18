@@ -155,6 +155,7 @@
     const n = S.makeInitial(App.activeChecklist());
     if (!n) { $("#result4").innerHTML = "<div class='errbox'>조건을 만족하는 시간표를 만들지 못했습니다. 다시 시도해 주세요.</div>"; return; }
     init4 = n; cur4 = { schedules: init4 }; prev4 = null; lastLog = "";
+    if (root.Viz4) root.Viz4.reset();
     $("#err4").hidden = true;
     refresh();
   }
@@ -182,7 +183,9 @@
       const r = await App.runner.run({ code: asm.code, mode: "4", init: init4, checklist: App.activeChecklist(), rounds: 12, constraints: [], seconds: 20 });
       if (r.error) { err.hidden = false; err.innerHTML = App.errorHTML(r.error, asm.code) + blankNote(r.error.line) + (r.stdout ? `<div class="log">${esc(r.stdout)}</div>` : ""); }
       else if (!r.ok) { err.hidden = false; err.innerHTML = "<b>편성 규칙을 위반한 시간표라서 결과로 출력하지 않습니다.</b><ul>" + r.validation.slice(0, 6).map((v) => `<li>${esc(v)}</li>`).join("") + "</ul>"; }
-      else { prev4 = cur4.schedules; cur4 = { schedules: r.schedules }; lastLog = (r.stdout || "") + (r.log || []).join("\n"); }
+      else { prev4 = cur4.schedules; cur4 = { schedules: r.schedules }; lastLog = (r.stdout || "") + (r.log || []).join("\n");
+        if (r.trace && r.trace.length) { root.Viz4.load({ init: init4, trace: r.trace, final: r.schedules, chk: App.activeChecklist(), rerun: run }); root.Viz4.play(); }
+      }
     } catch (e) { err.hidden = false; err.innerHTML = "실행 환경 오류: " + esc(e.message || e); }
     running = false; $("#run4").disabled = false;
     refresh();
@@ -190,6 +193,7 @@
 
   function init() {
     renderChecklist(); bindChecklist(); renderEditor();
+    root.Viz4.init($("#viz4"), { rerun: run });
     $("#run4").onclick = run;
     $("#newInit4").onclick = newInit;
     $("#reset4").onclick = () => { if (confirm("작성한 모든 빈칸이 지워집니다. 계속할까요?")) { state.blanks4 = {}; save(); renderEditor(); } };
