@@ -1,0 +1,28 @@
+# 컴맹쌤을 도와줘!
+
+고1 보건·수학·정보 융합수업용 웹앱 (4차시: 알고리즘 시간표 재구성 / 5차시: AI 바이브코딩 돌발상황).
+
+## Vercel 배포
+1. 이 폴더를 GitHub에 올리거나 `npx vercel` 로 배포합니다. (Framework: Other — `vercel.json`이 빌드 설정을 포함)
+2. 빌드 시 `scripts/copy-pyodide.js` 가 파이썬 실행 환경(Pyodide)을 `public/pyodide`로 복사합니다. 브라우저에서 파이썬이 실행되므로 서버 부담이 없습니다.
+3. AI를 쓰려면 Vercel 프로젝트 Settings → Environment Variables 에 `AI_API_KEY`(필요 시 `AI_BASE_URL`, `AI_MODEL`)를 등록하고 재배포합니다. 키는 `api/ai.js` 서버리스 함수에서만 사용됩니다.
+
+## 실행 (로컬)
+```
+npm install
+npm start          # http://localhost:3000
+```
+
+## AI 연결 (선택)
+API 키는 서버에서만 사용되며 브라우저로 전달되지 않습니다. 환경변수 또는 `.env` 파일에 설정합니다.
+```
+AI_API_KEY=sk-...
+AI_BASE_URL=https://api.openai.com/v1   # OpenAI 호환 /chat/completions
+AI_MODEL=gpt-4o-mini
+```
+키가 없으면 화면에 "AI 미연결"이 표시되고 AI 대화 기능은 비활성화됩니다. 시간표 생성·점수 계산·코드 실행·자동 검증은 AI 없이(규칙 기반) 동작합니다.
+
+## 구조
+- `public/js/schedule.js` 시간표 생성(백트래킹)·검증·평가 / `scenarios.js` 돌발상황 / `pycode.js` 파이썬 코드 템플릿 / `pyrunner.js` 브라우저 내 파이썬(Pyodide)
+- `server.js` 정적 서버 + `/api/ai` 프록시
+- 테스트: `node test\gen.test.js`, `scen.test.js`, `py.test.js`
