@@ -1,4 +1,4 @@
-// 실행 전: npm i --no-save playwright, node server.js
+﻿// 실행 전: npm i --no-save playwright, node server.js
 const { chromium } = require("playwright");
 const sol = require("./solution4.js");
 (async () => {
@@ -21,7 +21,7 @@ const sol = require("./solution4.js");
   await p.click("#run4");
   console.log("빈칸 오류:", (await p.locator("#err4").innerText()).slice(0, 50));
   const areas = p.locator("#editor4 textarea.bin");
-  for (let i = 0; i < 7; i++) await areas.nth(i).fill(sol[i + 1]);
+  for (let i = 0; i < 6; i++) await areas.nth(i).fill(sol[i + 1]);
   await p.click("#run4");
   await p.waitForSelector("#result4 table.eval", { timeout: 60000 });
   console.log("실행 결과:", (await p.locator("#result4").innerText()).replace(/\s+/g, " ").slice(0, 160));
@@ -38,3 +38,4 @@ const sol = require("./solution4.js");
   console.log("ERRORS:", errs);
   await b.close();
 })();
+

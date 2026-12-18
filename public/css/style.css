@@ -167,3 +167,4 @@ table.eval td.notes ul { margin: 0; padding-left: 16px; font-size: 12.5px; }
 .prompt-preview { white-space: pre-wrap; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px; font: 12px/1.5 "D2Coding", Consolas, "Malgun Gothic", monospace; max-height: 260px; overflow: auto; }
 .t5res h4 { margin: 14px 0 6px; }
 table.chg td, table.chg th { font-size: 13px; }
+.code-editor .hint pre.ans { margin: 4px 0 0; padding: 6px 10px; background: #0f172a; color: #e2e8f0; border-radius: 6px; font: 13px/1.5 Consolas, monospace; white-space: pre; overflow-x: auto; }

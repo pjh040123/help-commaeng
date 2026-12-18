@@ -98,6 +98,7 @@
             <p><b>🎯 이 코드의 역할</b> ${esc(b.role)}</p>
             <p><b>🤔 생각해 볼 방향</b> ${esc(b.think)}</p>
             <p><b>⚙️ 자료구조·알고리즘 원리</b> ${esc(b.principle)}</p>
+                        <p><b>✅ 정답</b></p><pre class="ans">${esc(b.answer)}</pre>
           </div></div></div>`;
     }).join("");
     ed.querySelectorAll(".help").forEach((btn) => btn.onclick = () => {
