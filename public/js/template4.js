@@ -31,7 +31,7 @@ def select_schedule(schedules, checklist):
 {{B1}}
 {{B2}}
 
-    return order[0]                        # 점수가 가장 낮은 학급을 개선 대상으로
+    return order                           # 점수가 낮은 순서의 학급 번호 (order[0]이 가장 낮은 학급)
 
 
 # 4. 시간표 개선 - 큐로 후보를 관리하고, 스택으로 수정 전 상태를 보관
@@ -45,7 +45,7 @@ def improve_schedule(schedules, target, checklist):
 
     history = []                           # 스택: 수정하기 전 시간표를 쌓아 둠
     tries = 0
-    while len(queue) > 0 and tries < 80:
+    while len(queue) > 0 and tries < 80:   # 후보는 최대 80번까지 탐색
         tries += 1
 {{B4}}
 
@@ -53,7 +53,7 @@ def improve_schedule(schedules, target, checklist):
             continue
 
 {{B5}}
-        current[target] = swapped(current[target], a, b)
+        current[target] = swap_by_stack(current[target], a, b)
         score = evaluate_schedule(current[target], checklist)
 
         if score > best:
@@ -62,6 +62,29 @@ def improve_schedule(schedules, target, checklist):
 {{B6}}
 
     return current[target]
+
+
+# 5. 요일별 스택으로 두 칸의 과목 교환 (to_stacks, from_stacks는 미리 만들어 둔 함수)
+#    stacks[0]~stacks[4] = 월~금 스택 (맨 아래가 1교시, 맨 위가 TOP)
+def swap_by_stack(schedule, a, b):
+    stacks = to_stacks(schedule)
+    da, pa = SLOTS[a]                      # a칸의 (요일 번호, 교시 번호)
+    db, pb = SLOTS[b]
+    sb = stacks[db][pb]
+    sa = replace_in_stack(stacks[da], pa, sb)   # a칸에 b의 과목을 넣고, 원래 a의 과목을 돌려받음
+    replace_in_stack(stacks[db], pb, sa)        # b칸에 a의 과목을 넣음
+    return from_stacks(stacks)
+
+
+# 6. 스택 한 개에서 p번째(0부터) 교시의 과목을 new_subject로 바꾸고, 원래 과목을 돌려줌
+def replace_in_stack(stack, p, new_subject):
+    temp = []                              # 임시 스택
+    while len(stack) > p + 1:              # 목표 교시 위에 쌓인 과목을 모두 꺼내 임시 스택에 보관
+{{B7}}
+{{B8}}
+    while len(temp) > 0:                   # 임시 스택에서 꺼내 원래 순서대로 쌓아 복원
+{{B9}}
+    return old
 `;
 
   const BLANKS = [
@@ -101,6 +124,24 @@ def improve_schedule(schedules, target, checklist):
       principle: "LIFO이므로 pop은 가장 최근에 push한 상태를 돌려줍니다. 그래서 '직전의 수정'만 정확히 취소할 수 있습니다.",
       rows: 1,
       answer: "current[target] = history.pop()" },
+    { n: 7, title: "요일 스택: 위에 쌓인 과목을 임시 스택으로 (pop → append)", concept: "스택 (Stack, LIFO) - 요일별 스택",
+      role: "목표 교시(p) 위에 쌓인 과목을 TOP부터 하나씩 pop 해서 temp 스택에 append 합니다. 목표 과목이 스택의 맨 위(TOP)로 드러납니다.",
+      think: "stack.pop()은 맨 위(TOP) 과목을 꺼내 돌려주고, temp.append(값)은 temp의 맨 위에 올립니다. 두 연산을 한 줄에 합쳐 쓸 수 있어요. 과목 이름을 직접 쓰지 않아도 pop이 돌려주는 값이 그대로 temp에 쌓입니다. 변수 이름을 바꾸고 싶다면 아래 줄과 이름이 서로 맞아야 합니다.",
+      principle: "LIFO라서 temp에는 원래와 거꾸로 쌓입니다. 이 성질 덕분에 나중에 temp에서 꺼내 다시 쌓으면 원래 순서가 복원됩니다.",
+      rows: 1,
+      answer: "temp.append(stack.pop())" },
+    { n: 8, title: "요일 스택: 목표 과목 꺼내고 새 과목 쌓기 (pop, append)", concept: "스택 (Stack, LIFO) - 과목 교환",
+      role: "이제 TOP에 있는 목표 교시 과목을 pop 해서 old에 저장하고, 그 자리에 new_subject를 append 합니다. 꺼낸 old는 함수가 돌려주어 반대쪽 칸에 쓰입니다.",
+      think: "두 줄이 필요해요. ① TOP의 과목을 꺼내 변수에 저장(이 변수 이름은 맨 아래 'return old'와 같아야 해요) ② 그 자리에 쌓을 과목(new_subject)을 append. new_subject 자리에 \"공수1\" 같은 과목 이름을 직접 써 보면 결과가 어떻게 달라지는지 확인할 수 있어요(시수가 깨지면 라운드가 취소됩니다).",
+      principle: "스택은 TOP에서만 넣고 뺄 수 있으므로, 중간 과목을 바꾸려면 위를 걷어 내고(pop) 바꾼 뒤 다시 쌓아야 합니다.",
+      rows: 2,
+      answer: "old = stack.pop()\nstack.append(new_subject)" },
+    { n: 9, title: "요일 스택: 임시 스택에서 원래 순서로 복원", concept: "스택 (Stack, LIFO) - 복원",
+      role: "temp에 보관했던 과목을 TOP부터 pop 해서 원래 스택에 다시 append 합니다. 교환 후에도 나머지 교시의 순서가 그대로 유지됩니다.",
+      think: "7번과 반대 방향입니다. temp.pop()으로 꺼낸 값을 stack에 append 하세요. 두 번 거꾸로 뒤집었으니 원래 순서가 됩니다.",
+      principle: "스택 두 개를 이용해 순서를 두 번 뒤집으면 원래 순서로 돌아옵니다(LIFO × LIFO).",
+      rows: 1,
+      answer: "stack.append(temp.pop())" },
   ];
 
   // 템플릿을 코드 줄과 빈칸으로 분해
@@ -111,7 +152,7 @@ def improve_schedule(schedules, target, checklist):
     });
   }
   // 빈칸마다 들여쓰기 (빈칸 앞의 코드 줄에서 계산)
-  const INDENT = { 1: 12, 2: 8, 3: 8, 4: 8, 5: 8, 6: 12 };
+  const INDENT = { 1: 12, 2: 8, 3: 8, 4: 8, 5: 8, 6: 12, 7: 8, 8: 4, 9: 8 };
 
   // answers: { 1: "코드", ... } -> { code, map, empty }
   function assemble(answers) {

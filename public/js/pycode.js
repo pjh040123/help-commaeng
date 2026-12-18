@@ -53,8 +53,8 @@ def swap_pairs():
     random.shuffle(pairs)
     return pairs
 
-_TR = {"rec": False, "ev": []}   # 4차시 시각화용 실행 기록 (실제 실행 중에 쌓임)
-_DETAIL = 3                       # 앞의 몇 라운드를 자세히 기록할지
+_TR = {"rec": False, "ev": [], "days": {}}   # 4차시 시각화용 실행 기록 (실제 실행 중에 쌓임)
+_DETAIL = 1                       # 앞의 몇 라운드를 자세히 기록할지
 
 def _emit(**kw):
     if len(_TR["ev"]) < 40000:
@@ -142,6 +142,32 @@ def _mk_imp():
             _emit(t="imp_end", reason="queue" if (q is not None and len(q) == 0) else "tries", tries=_plain(L.get("tries")), qlen=len(q) if q is not None else 0)
     return f
 
+def _mk_swp():
+    st = {"s": None, "t": None}
+    def f(frame, event):
+        L = frame.f_locals
+        stack = L.get("stack")
+        if stack is None:
+            return
+        temp = L.get("temp")
+        s1 = _plain(list(stack))
+        t1 = _plain(list(temp)) if temp is not None else []
+        if st["s"] is None:
+            st["s"], st["t"] = s1, t1
+            return
+        s0, t0 = st["s"], st["t"]
+        d, p = _TR["days"].get(id(stack)), _plain(L.get("p"))
+        if len(s1) < len(s0):
+            _emit(t="d_op", op="pop", on="day", subj=s0[-1], d=d, p=p, size=len(s1), tsize=len(t1))
+        if len(t1) < len(t0):
+            _emit(t="d_op", op="pop", on="temp", subj=t0[-1], d=d, p=p, size=len(s1), tsize=len(t1))
+        if len(t1) > len(t0):
+            _emit(t="d_op", op="append", on="temp", subj=t1[-1], d=d, p=p, size=len(s1), tsize=len(t1))
+        if len(s1) > len(s0):
+            _emit(t="d_op", op="append", on="day", subj=s1[-1], d=d, p=p, size=len(s1), tsize=len(t1))
+        st["s"], st["t"] = s1, t1
+    return f
+
 def _guard(seconds):
     end = time.time() + seconds
     def tracer(frame, event, arg):
@@ -150,7 +176,7 @@ def _guard(seconds):
         rec = None
         if _TR["rec"]:
             name = frame.f_code.co_name
-            rec = _mk_sel() if name == "select_schedule" else _mk_imp() if name == "improve_schedule" else None
+            rec = _mk_sel() if name == "select_schedule" else _mk_imp() if name == "improve_schedule" else _mk_swp() if name == "replace_in_stack" else None
         def local(frame, event, arg):
             if time.time() > end:
                 raise TimeoutError("실행 시간이 너무 오래 걸립니다. 무한 반복이 아닌지 확인하세요.")
@@ -167,27 +193,51 @@ def _check_list(x, what):
     if not isinstance(x, list) or len(x) != 28:
         raise ValueError(what + "은(는) 28칸짜리 리스트여야 합니다. 지금은 " + type(x).__name__ + " 입니다.")
 
+def to_stacks(schedule):
+    """한 학급 시간표(28칸)를 월~금 5개의 스택(리스트)으로 나눔. 아래쪽이 1교시, 맨 위(TOP)가 마지막 교시"""
+    stacks, k = [], 0
+    for d in range(5):
+        st = []
+        for p in range(PERIODS[d]):
+            st.append(schedule[k])
+            k += 1
+        _TR["days"][id(st)] = d
+        stacks.append(st)
+    return stacks
+
+def from_stacks(stacks):
+    """5개의 요일 스택을 다시 28칸 시간표 리스트로 합침"""
+    out = []
+    for st in stacks:
+        out.extend(st)
+    return out
+
 def _entry4(ns, init, checklist, rounds):
     schedules = [list(s) for s in init]
     log = []
     for r in range(1, rounds + 1):
         _TR["rec"] = r <= _DETAIL
         _emit(t="round_start", r=r, schedules=[list(s) for s in schedules])
-        t = ns["select_schedule"]([list(s) for s in schedules], checklist)
-        if isinstance(t, bool) or not isinstance(t, int) or not 0 <= t < 3:
-            raise ValueError("select_schedule 은 0~2 사이의 정수(학급 번호)를 반환해야 합니다. 지금은 " + repr(t) + " 입니다.")
-        new = ns["improve_schedule"]([list(s) for s in schedules], t, checklist)
-        _check_list(new, "improve_schedule 의 반환값")
-        trial = [list(s) for s in schedules]
-        trial[t] = list(new)
-        check = json.loads(_B.validateAll(json.dumps(trial, ensure_ascii=False)))
-        _emit(t="round_end", r=r, target=t, ok=bool(check["ok"]), changed=trial[t] != schedules[t],
-              error=(check["errors"][0] if not check["ok"] else ""), schedules=trial if check["ok"] else [list(s) for s in schedules])
-        if check["ok"]:
-            log.append(str(r) + "라운드: " + str(t + 1) + "반 " + ("개선 적용" if trial[t] != schedules[t] else "변화 없음"))
-            schedules = trial
-        else:
-            log.append(str(r) + "라운드: " + str(t + 1) + "반 수정안이 편성 규칙을 위반해 취소했습니다 → " + check["errors"][0])
+        order = ns["select_schedule"]([list(s) for s in schedules], checklist)
+        if isinstance(order, int) and not isinstance(order, bool):
+            order = [order]
+        if not isinstance(order, (list, tuple)) or len(order) == 0 or any(isinstance(t, bool) or not isinstance(t, int) or not 0 <= t < 3 for t in order):
+            raise ValueError("select_schedule 은 학급 번호(0~2)를 점수가 낮은 순서로 담은 리스트를 반환해야 합니다. 지금은 " + repr(order) + " 입니다.")
+        order = list(order)
+        _emit(t="order", order=order)
+        for t in order:
+            new = ns["improve_schedule"]([list(s) for s in schedules], t, checklist)
+            _check_list(new, "improve_schedule 의 반환값")
+            trial = [list(s) for s in schedules]
+            trial[t] = list(new)
+            check = json.loads(_B.validateAll(json.dumps(trial, ensure_ascii=False)))
+            _emit(t="round_end", r=r, target=t, ok=bool(check["ok"]), changed=trial[t] != schedules[t],
+                  error=(check["errors"][0] if not check["ok"] else ""), schedules=trial if check["ok"] else [list(s) for s in schedules], last=(t == order[-1]))
+            if check["ok"]:
+                log.append(str(r) + "라운드: " + str(t + 1) + "반 " + ("개선 적용" if trial[t] != schedules[t] else "변화 없음"))
+                schedules = trial
+            else:
+                log.append(str(r) + "라운드: " + str(t + 1) + "반 수정안이 편성 규칙을 위반해 취소했습니다 → " + check["errors"][0])
     return {"schedules": schedules, "log": log}
 
 def _entry5(ns, init, checklist, rounds):
@@ -203,6 +253,7 @@ def _run(code, mode, init_json, checklist_json, rounds, seconds):
     ns = dict(_BASE)
     out = {}
     _TR["ev"] = []
+    _TR["days"] = {}
     _TR["rec"] = False
     try:
         with redirect_stdout(buf):

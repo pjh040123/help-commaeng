@@ -5,5 +5,8 @@ module.exports = {
   "3": "if is_hard(current[target][a]):\n    queue.append((a, b))",
   "4": "a, b = queue.popleft()",
   "5": "history.append(list(current[target]))",
-  "6": "current[target] = history.pop()"
+  "6": "current[target] = history.pop()",
+  "7": "temp.append(stack.pop())",
+  "8": "old = stack.pop()\nstack.append(new_subject)",
+  "9": "stack.append(temp.pop())"
 };

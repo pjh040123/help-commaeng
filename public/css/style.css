@@ -216,3 +216,20 @@ tr.tot td { font-weight: 700; }
 #live4 table.tt td.cand-bad { outline: 3px dashed var(--bad); outline-offset: -3px; }
 #live4 table.tt td.chg { animation: flashchg 1.2s ease 1; }
 #live4.restoring table.tt td.chg { outline-color: var(--bad); }
+
+/* 4차시: 요일별 스택 시각화 */
+.vz-stacks { margin-top: 8px; padding: 8px; border: 1px solid var(--line, #dbe3f0); border-radius: 8px; background: #f8fbff; }
+.vz-stt { margin-bottom: 6px; }
+.vz-cols { display: flex; gap: 6px; align-items: flex-end; }
+.vz-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 6px; border: 1px solid transparent; }
+.vz-col.tmp { background: #fff7e6; border: 1px dashed #f59e0b; }
+.vz-col.act { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.2); }
+.vz-cap { font-size: 12px; font-weight: 700; text-align: center; }
+.vz-it { position: relative; font-size: 10px; text-align: center; padding: 2px 1px; background: #e8f0ff; border: 1px solid #b6c8ee; border-radius: 4px; white-space: nowrap; overflow: hidden; }
+.vz-it.top { background: #dbeafe; border-color: #2563eb; font-weight: 700; }
+.vz-top { position: absolute; right: 2px; top: 0; font-size: 8px; color: #2563eb; }
+.vz-empty { font-size: 11px; text-align: center; color: #94a3b8; padding: 2px; }
+.vz-in { animation: vzIn .5s ease-out; background: #dcfce7; }
+.vz-out { background: #fee2e2; border-color: #ef4444; text-decoration: line-through; animation: vzOut .7s ease-in forwards; }
+@keyframes vzIn { from { transform: translateY(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes vzOut { from { transform: none; opacity: 1; } to { transform: translateY(-16px); opacity: .25; } }

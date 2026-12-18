@@ -7,7 +7,7 @@
   const S = root.Sched;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const CL = (c) => S.CLASSES[c];
-  const DETAIL_NOTE = 3;
+  const DETAIL_NOTE = 1;
 
   let steps = [], idx = 0, timer = null, playing = false, ctx = {}, el = null;
   const evCache = new WeakMap();
@@ -21,23 +21,44 @@
   /* ---------- trace → 단계 ---------- */
   function build(trace, init) {
     const out = [];
-    let scheds = init.map((s) => s.slice()), queue = [], stack = [], sel = null, cur = null, round = 0, target = null, judge = null, awaiting = null, lastSel = null, detail = true;
-    const add = (o) => out.push(Object.assign({ scheds, queue: queue.slice(), stack: stack.slice(), sel, cur, round, target, judge, ref: null, kind: "", newCount: 0, detail }, o));
+    let scheds = init.map((s) => s.slice()), queue = [], stack = [], sel = null, cur = null, round = 0, target = null, judge = null, awaiting = null, lastSel = null, detail = true, order = null, dst = null;
+    const add = (o) => out.push(Object.assign({ scheds, queue: queue.slice(), stack: stack.slice(), sel, cur, round, target, judge, ref: null, kind: "", newCount: 0, detail, order, dst: dst ? { days: dst.days.map((d) => d.slice()), temp: dst.temp.slice(), op: dst.op } : null }, o));
+    const toDays = (flat) => { const days = []; let k = 0; S.PERIODS.forEach((n) => { days.push(flat.slice(k, k + n)); k += n; }); return days; };
     const item = (it) => ({ a: it[0], b: it[1], sa: scheds[target][it[0]], sb: scheds[target][it[1]], cls: target });
     const skip = () => {
       if (!awaiting) return;
       add({ phase: "queue", text: `후보 (${awaiting.a}, ${awaiting.b}) · ${S.slotLabel(awaiting.a)} ${awaiting.sa} ↔ ${S.slotLabel(awaiting.b)} ${awaiting.sb} 는 고정 칸이거나 교사 중복 등 편성 규칙을 어겨서 건너뜁니다. 큐의 다음 후보를 꺼냅니다.`, kind: "skip" });
       awaiting = null;
     };
-    out.push({ phase: "init", text: "실행 시작 전: 초기 시간표 상태입니다. '실행 시작'을 누르면 실제 코드 실행 기록을 한 단계씩 재생합니다.", scheds, queue: [], stack: [], sel: null, cur: null, round: 0, target: null, judge: null, ref: null, kind: "", newCount: 0, detail: true });
+    out.push({ phase: "init", text: "실행 시작 전: 초기 시간표 상태입니다. '실행 시작'을 누르면 실제 코드 실행 기록을 한 단계씩 재생합니다.", scheds, queue: [], stack: [], sel: null, cur: null, round: 0, target: null, judge: null, ref: null, kind: "", newCount: 0, detail: true, order: null, dst: null });
     for (let k = 0; k < trace.length; k++) {
       const e = trace[k];
       switch (e.t) {
         case "round_start":
-          scheds = e.schedules; queue = []; stack = []; sel = null; cur = null; judge = null; awaiting = null; lastSel = null; round = e.r; target = null;
-          detail = !(trace[k + 1] && trace[k + 1].t === "round_end");
-          add({ phase: "round", text: detail ? `${e.r}라운드 시작: 세 학급의 점수를 계산하고 선택 정렬로 개선할 학급을 고릅니다.` : `${e.r}라운드 시작 (자세한 기록은 앞 ${DETAIL_NOTE}라운드만 보여 줍니다)` });
+          scheds = e.schedules; queue = []; stack = []; sel = null; cur = null; judge = null; awaiting = null; lastSel = null; round = e.r; target = null; order = null; dst = null;
+          detail = !(trace[k + 1] && trace[k + 1].t === "order");
+          add({ phase: "round", text: detail ? `${e.r}라운드 시작: 세 학급의 점수를 계산하고 선택 정렬로 개선 순서를 정합니다.` : `${e.r}라운드 시작 (자세한 기록은 첫 ${DETAIL_NOTE}라운드만 보여 줍니다)` });
           break;
+        case "order":
+          order = e.order.slice();
+          if (detail) add({ phase: "sort", text: `개선 순서: ${order.map((c) => CL(c)).join(" → ")} (점수가 낮은 학급부터 차례로 개선합니다)`, kind: "order" });
+          break;
+        case "imp_end":
+          skip();
+          add({ phase: "queue", text: `${CL(target)} 개선 탐색 종료: ${e.reason === "queue" ? "큐가 비어 더 이상 검토할 후보가 없습니다." : `시도 횟수 상한(${e.tries}번)에 도달했습니다. 큐에는 후보가 ${e.qlen}개 남았습니다.`}`, kind: "end" });
+          break;
+        case "d_op": {
+          awaiting = null;
+          if (!dst) break;
+          const col = e.on === "temp" ? dst.temp : dst.days[e.d];
+          let moved = e.subj;
+          if (e.op === "pop") col.pop(); else col.push(e.subj);
+          dst.op = { op: e.op, on: e.on, d: e.d, subj: moved };
+          const dn = e.on === "temp" ? "임시 스택" : S.DAYS[e.d] + "요일 스택";
+          add({ phase: "dstack", text: `${dn}${e.op === "pop" ? "에서 TOP 과목 '" + moved + "'을(를) pop (꺼냄)" : "에 '" + moved + "'을(를) append (쌓음)"}. ${e.on === "day" ? "" : "(임시 보관)"} 높이 ${col.length}`, kind: "dop" });
+          dst.op = null;
+          break;
+        }
         case "sel": {
           const p = lastSel; let text, cmp = [], sw = [];
           const nm = (pos) => CL(e.order[pos]);
@@ -62,7 +83,8 @@
           break;
         case "imp_start":
           target = e.target; queue = []; stack = []; cur = null; judge = null; awaiting = null;
-          add({ phase: "queue", text: `${CL(target)} 시간표에서 바꿔 볼 후보 (칸 a, 칸 b)를 찾아 큐에 줄 세웁니다.` });
+          dst = { days: toDays(e.cur), temp: [], op: null };
+          add({ phase: "queue", text: `${CL(target)} 시간표를 월~금 5개의 스택으로 나누고, 바꿔 볼 후보 (칸 a, 칸 b)를 찾아 큐에 줄 세웁니다.` });
           break;
         case "q_push": {
           const group = [e];
@@ -90,6 +112,7 @@
           awaiting = null;
           const before = scheds;
           scheds = scheds.map((s, c) => (c === target ? e.after : s));
+          if (dst) { dst.days = toDays(e.after); dst.temp = []; }
           const ch = e.after.map((v, i) => (v !== e.before[i] ? i : -1)).filter((i) => i >= 0);
           const restore = e.reason === "restore";
           const text = restore
@@ -111,15 +134,12 @@
           add({ phase: "stack", text: `스택 맨 위(가장 최근에 저장한 기록)를 꺼냈습니다 (pop, LIFO). 이 상태로 시간표를 되돌립니다. 스택 높이 ${e.size}`, kind: "pop" });
           break;
         }
-        case "imp_end":
-          skip();
-          add({ phase: "queue", text: `개선 탐색 종료: ${e.reason === "queue" ? "큐가 비어 더 이상 검토할 후보가 없습니다." : `시도 횟수 상한(${e.tries}번)에 도달했습니다. 큐에는 후보가 ${e.qlen}개 남았습니다.`}`, kind: "end" });
-          break;
         case "round_end":
           if (e.ok) scheds = e.schedules;
           judge = null; cur = null;
           if (e.target != null) target = e.target;
-          add({ phase: "round", text: e.ok ? `${e.r}라운드 종료: ${CL(e.target)} ${e.changed ? "시간표가 개선되어 반영되었습니다." : "시간표에 변화가 없었습니다."}` : `${e.r}라운드 종료: 수정안이 편성 규칙을 위반해 취소했습니다 → ${e.error}`, kind: "roundend" });
+          add({ phase: "round", text: e.ok ? `${e.r}라운드 ${CL(e.target)}: ${e.changed ? "시간표가 개선되어 반영되었습니다." : "시간표에 변화가 없었습니다."}` : `${e.r}라운드 ${CL(e.target)}: 수정안이 편성 규칙을 위반해 취소했습니다 → ${e.error}`, kind: "roundend" });
+          dst = null; queue = []; stack = [];
           break;
       }
     }
@@ -219,9 +239,9 @@
       q("#vzCount").textContent = `${idx} / ${steps.length - 1} 단계${st.round ? " · " + st.round + "라운드" : ""}`;
       ["#vzNext", "#vzCand", "#vzFinal"].forEach((s) => (q(s).disabled = idx >= steps.length - 1));
       q("#vzPrev").disabled = idx <= 0;
-      q("#vzMsg").innerHTML = `<b>${st.phase === "init" ? "준비" : st.phase === "final" ? "완료" : { sort: "선택 정렬", queue: "큐", stack: "스택", swap: "과목 이동", judge: "점수 판정", round: "라운드" }[st.phase] || "현재 단계"}</b> ${esc(st.text)}`;
+      q("#vzMsg").innerHTML = `<b>${st.phase === "init" ? "준비" : st.phase === "final" ? "완료" : { sort: "선택 정렬", queue: "큐", stack: "스택", dstack: "요일 스택", swap: "과목 이동", judge: "점수 판정", round: "라운드" }[st.phase] || "현재 단계"}</b> ${esc(st.text)}`;
       const qn = st.queue.slice(0, 4).map((it) => `(${it.a},${it.b})`).join(" ");
-      q("#vzInfo").innerHTML = `큐(FIFO) 길이 <b>${st.queue.length}</b>${qn ? " · 앞쪽 " + esc(qn) + (st.queue.length > 4 ? " …" : "") : ""} &nbsp;|&nbsp; 스택(LIFO) 높이 <b>${st.stack.length}</b>` +
+      q("#vzInfo").innerHTML = (st.order ? `개선 순서 <b>${st.order.map((c) => (c === st.target && st.phase !== "round" ? `<u>${esc(CL(c))}</u>` : esc(CL(c)))).join(" → ")}</b> &nbsp;|&nbsp; ` : "") + `큐(FIFO) 길이 <b>${st.queue.length}</b>${qn ? " · 앞쪽 " + esc(qn) + (st.queue.length > 4 ? " …" : "") : ""} &nbsp;|&nbsp; 스택(LIFO) 높이 <b>${st.stack.length}</b>` +
         (st.judge ? ` &nbsp;|&nbsp; <span class="${st.judge.improved ? "ok-t" : "bad-t"}">${esc(CL(st.target))} ${st.judge.best}점 → ${st.judge.score}점 ${st.judge.improved ? "개선 ✔" : "개선 안 됨 ✘"}</span>` : "") +
         ` &nbsp;|&nbsp; 평균 ${ev.avg} (초기 ${ev0.avg}) · 표준편차 ${ev.sd} (초기 ${ev0.sd})`;
     }
@@ -248,9 +268,26 @@
     });
 
     // 후보 칸 표시 (큐에서 꺼낸 두 칸)
-    if (st.cur && st.target != null && ["queue", "stack", "judge", "swap"].includes(st.phase)) {
+    if (st.cur && st.target != null && ["queue", "stack", "judge", "swap", "dstack"].includes(st.phase)) {
       const sc = live.querySelector(`.sched[data-c="${st.target}"]`);
       [st.cur.a, st.cur.b].forEach((i) => { const td = sc && sc.querySelector(`td[data-i="${i}"]`); if (td) td.classList.add(st.kind === "skip" ? "cand-bad" : "cand"); });
+    }
+
+    // 요일별 스택 (개선 대상 학급 시간표 아래, 시간표 표 자체는 그대로)
+    if (st.dst && st.target != null && st.phase !== "init" && st.phase !== "final") {
+      const sc = live.querySelector(`.sched[data-c="${st.target}"]`);
+      if (sc) {
+        const op = st.dst.op;
+        const col = (arr, label, d, isTemp) => {
+          const top = arr.length - 1;
+          const hit = op && ((isTemp && op.on === "temp") || (!isTemp && op.on === "day" && op.d === d));
+          const cells = arr.map((s, i) => `<div class="vz-it${i === top ? " top" : ""}${hit && i === top && op.op === "append" ? " vz-in" : ""}">${esc(s)}${i === top ? '<b class="vz-top">TOP</b>' : ""}</div>`).reverse().join("");
+          const ghost = hit && op.op === "pop" ? `<div class="vz-it vz-out">${esc(op.subj)}</div>` : "";
+          return `<div class="vz-col${isTemp ? " tmp" : ""}${hit ? " act" : ""}"><div class="vz-cap">${label} <span class="muted">(${arr.length})</span></div>${ghost}${cells || '<div class="vz-empty">비어 있음</div>'}</div>`;
+        };
+        const html = `<div class="vz-stacks"><div class="vz-stt small"><b>요일별 스택</b> · 아래가 1교시, TOP이 맨 위 &nbsp;|&nbsp; <b>임시 스택</b>은 교환 중 과목을 잠시 보관</div><div class="vz-cols">${st.dst.days.map((a, d) => col(a, S.DAYS[d], d, false)).join("")}${col(st.dst.temp, "임시", -1, true)}</div></div>`;
+        sc.insertAdjacentHTML("beforeend", html);
+      }
     }
 
     if (!animate || !live.animate) return;
