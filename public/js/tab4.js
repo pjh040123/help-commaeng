@@ -47,6 +47,12 @@
       if (!e.target.dataset.del) return;
       state.checklist.splice(+e.target.closest("tr").dataset.i, 1); renderChecklist(); onChecklistChange(true);
     });
+    $("#chkExample").onclick = () => {
+      if ($("#chkText").value.trim() && !confirm("입력한 내용이 예시 문장으로 바뀝니다. 계속할까요?")) return;
+      $("#chkText").value = App.EXAMPLES.map((x) => x.name).join("\n");
+      state.checkText = $("#chkText").value; save();
+      $("#chkNote").textContent = "예시 문장을 넣었습니다. 모둠의 체크리스트로 바꿔 쓴 뒤 '평가 항목으로 변환'을 누르세요.";
+    };
     // 학생이 쓴 문장 중 키워드로 의미를 알 수 있는 것만 변환(기본값·임의 항목 없음)
     $("#chkConvert").onclick = () => {
       const lines = parseLines($("#chkText").value);
