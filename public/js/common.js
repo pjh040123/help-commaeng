@@ -37,7 +37,7 @@
         const i = S.slotIdx(d, p), s = flat[i];
         const tid = teachers && teachers[i] && teachers[i].includes("-") ? teachers[i].split("-")[1] : "";
         const chg = ref && ref[i] !== s ? " chg" : "";
-        h += `<td data-s="${esc(s)}" class="${chg}" title="${esc(S.slotLabel(i))}${tid ? " · 교사 " + tid : ""}">${esc(s)}${tid ? `<small>${tid}</small>` : ""}</td>`;
+        h += `<td data-s="${esc(s)}" data-i="${i}" class="${chg}" title="${esc(S.slotLabel(i))}${tid ? " · 교사 " + tid : ""}">${esc(s)}${tid ? `<small>${tid}</small>` : ""}</td>`;
       }
       h += "</tr>";
     }
@@ -48,7 +48,7 @@
   function schedulesHTML(schedules, ev, ref) {
     const T = S.assignTeachers(schedules);
     return legendHTML() + "<div class='sched-grid'>" + schedules.map((f, c) =>
-      `<div class="sched"><h5><span>${S.CLASSES[c]}</span><span class="muted">${ev ? ev.classScores[c] + "점" : ""}</span></h5>${ttHTML(f, ref && ref[c], T[c])}</div>`).join("") + "</div>";
+      `<div class="sched" data-c="${c}"><h5><span>${S.CLASSES[c]}</span><span class="muted">${ev ? ev.classScores[c] + "점" : ""}</span></h5>${ttHTML(f, ref && ref[c], T[c])}</div>`).join("") + "</div>";
   }
 
   const deltaHTML = (now, before, lowerBetter) => {

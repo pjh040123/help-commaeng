@@ -205,3 +205,14 @@ table.chg td, table.chg th { font-size: 13px; }
 .vz-judge { margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-size: 14px; } .vz-judge.ok { background: #f0fdf4; color: var(--ok); } .vz-judge.bad { background: #fef2f2; color: var(--bad); }
 .vz-chart { width: 100%; max-width: 420px; background: #f8fafc; border-radius: 8px; }
 tr.tot td { font-weight: 700; }
+
+/* 4차시 시간표 직접 애니메이션 */
+.viz-info { margin: -4px 0 8px; color: var(--muted); }
+.vz-badge { font-style: normal; font-size: 11px; background: var(--blue-l); color: var(--blue-d); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.sched.vz-cmp { outline: 2px solid var(--warn); outline-offset: 4px; border-radius: 6px; }
+.sched.vz-sw { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 6px; }
+.sched.vz-tg { outline: 3px solid var(--bad); outline-offset: 4px; border-radius: 6px; }
+#live4 table.tt td.cand { outline: 3px dashed #f59e0b; outline-offset: -3px; }
+#live4 table.tt td.cand-bad { outline: 3px dashed var(--bad); outline-offset: -3px; }
+#live4 table.tt td.chg { animation: flashchg 1.2s ease 1; }
+#live4.restoring table.tt td.chg { outline-color: var(--bad); }

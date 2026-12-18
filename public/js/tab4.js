@@ -123,7 +123,8 @@
     if (!chk.length) {
       $("#status4").textContent = "초기 시간표";
       $("#result4").innerHTML = "<div class='banner'><b>체크리스트 작성 후 평가 가능</b><br>위에서 체크리스트를 입력하고 '평가 항목으로 변환'을 누르면 세 학급의 점수가 계산됩니다.</div>" +
-        App.schedulesHTML(cur4.schedules, null, null);
+        "<div id='viz4'></div><div id='live4'>" + App.schedulesHTML(cur4.schedules, null, null) + "</div>";
+      root.Viz4.attach();
       return;
     }
     const ev = S.evaluate(cur4.schedules, chk);
@@ -136,12 +137,13 @@
       (isInit && !S.initOk(evInit) ? "<p class='small muted'>선택한 평가 기준만으로는 초기 점수를 더 낮추기 어려운 시간표입니다.</p>" : "") +
       App.kpisHTML(ev, base, evPrev ? "이전 결과" : "초기") +
       (isInit ? "" : `<p class="small muted">초기 시간표: 평균 ${evInit.avg}점 / 표준편차 ${evInit.sd}${prev4 ? ` · 이전 결과: 평균 ${evPrev.avg}점 / 표준편차 ${evPrev.sd}` : ""}</p>`) +
-      App.schedulesHTML(cur4.schedules, ev, prev4 || (isInit ? null : init4)) +
+      "<div id='viz4'></div><div id='live4'>" + App.schedulesHTML(cur4.schedules, ev, prev4 || (isInit ? null : init4)) + "</div>" +
       "<h4>체크리스트별 세부 평가</h4>" + App.evalTableHTML(ev, base) +
       "<h4>피드백</h4>" + App.feedbackHTML(ev, cur4.schedules) +
       `<div class="row gap"><button class="btn small-btn" id="fb4ai" ${App.ai.configured ? "" : "disabled title='AI 연결이 필요합니다'"}>AI 피드백 받기</button></div><div id="fb4out"></div>` +
       (lastLog ? `<h4>실행 기록</h4><div class="log">${esc(lastLog)}</div>` : "");
     const b = $("#fb4ai");
+    root.Viz4.attach();
     if (b) b.onclick = async () => {
       $("#fb4out").innerHTML = "<span class='spinner'></span>AI 피드백 생성 중...";
       try {
@@ -193,7 +195,7 @@
 
   function init() {
     renderChecklist(); bindChecklist(); renderEditor();
-    root.Viz4.init($("#viz4"), { rerun: run });
+    root.Viz4.init({ rerun: run, getChecklist: () => App.activeChecklist() });
     $("#run4").onclick = run;
     $("#newInit4").onclick = newInit;
     $("#reset4").onclick = () => { if (confirm("작성한 모든 빈칸이 지워집니다. 계속할까요?")) { state.blanks4 = {}; save(); renderEditor(); } };

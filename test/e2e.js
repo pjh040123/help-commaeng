@@ -27,12 +27,13 @@ const sol = require("./solution4.js");
 await p.waitForSelector("#vzMsg b", { timeout: 20000 });
 await p.selectOption("#vzSpeed", "40");
 await p.waitForFunction(() => /완료/.test(document.querySelector("#vzMsg").innerText), null, { timeout: 90000 });
-console.log("시각화 완료:", (await p.locator("#vzCount").innerText()), "| 시간표", await p.locator("#vzTT table.tt").count());
+console.log("시각화 완료:", (await p.locator("#vzCount").innerText()), "| 시간표", await p.locator("#live4 table.tt").count(), "| 별도 카드", await p.locator("#viz4Card").count());
 await p.locator("#vzStart").click(); await p.selectOption("#vzSpeed", "1400"); await p.locator("#vzPause").click();
-for (let k = 0; k < 12; k++) await p.locator("#vzCand").click();
-console.log("건너뛰기 후:", (await p.locator("#vzMsg").innerText()).slice(0, 120));
-console.log("큐/스택:", (await p.locator("#vzQueue").innerText()).replace(/\s+/g, " ").slice(0, 120), "|", (await p.locator("#vzStack").innerText()).replace(/\s+/g, " ").slice(0, 100));
-await p.locator("#viz4Card").screenshot({ path: "shotv.png" });
+const seen = new Set();
+for (let k = 0; k < 40; k++) { await p.locator("#vzNext").click(); seen.add((await p.locator("#vzMsg b").innerText())); }
+console.log("본 단계 종류:", [...seen].join(","), "| 정렬순서:", await p.locator("#live4 .sched").evaluateAll((a) => a.map((n) => n.dataset.c + ":" + n.style.order).join(" ")));
+console.log("정보:", (await p.locator("#vzInfo").innerText()).slice(0, 120));
+await p.locator("#result4").screenshot({ path: "shotv.png" });
   console.log("실행 결과:", (await p.locator("#result4").innerText()).replace(/\s+/g, " ").slice(0, 160));
   await p.screenshot({ path: "shot4.png", fullPage: true });
   await p.click('[data-tab="tab5"]');

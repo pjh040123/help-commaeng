@@ -1,12 +1,15 @@
-/* 4차시: 코드 실행 과정 시각화 (선택 정렬 · 큐 · 스택 · 시간표 · 점수)
-   파이썬 실행 중에 기록된 실제 이벤트(trace)만 재생합니다. 임의의 데이터를 만들지 않습니다. */
+/* 4차시: 코드 실행 과정 시각화
+   파이썬 실행 중에 기록된 실제 이벤트(trace)만 재생합니다. 임의의 데이터를 만들지 않습니다.
+   별도의 시각화 칸 없이, 실행 결과의 1·2·3반 시간표(#live4)가 직접 움직입니다.
+   - 선택 정렬: 학급 시간표 블록이 점수 순서대로 자리를 바꿉니다.
+   - 큐/스택: 개선 대상 학급의 시간표에서 후보 칸이 표시되고, 과목 칸이 서로 날아가 자리를 바꿉니다. 복원 시 되돌아갑니다. */
 (function (root) {
   const S = root.Sched;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const CL = (c) => S.CLASSES[c];
   const DETAIL_NOTE = 3;
 
-  let steps = [], idx = 0, timer = null, playing = false, ctx = null, el = null;
+  let steps = [], idx = 0, timer = null, playing = false, ctx = {}, el = null;
   const evCache = new WeakMap();
 
   function evalOf(scheds) {
@@ -75,7 +78,7 @@
           const it = item(e.item);
           if (e.side === "back") queue = queue.slice(0, -1); else queue = queue.slice(1);
           cur = it; awaiting = it;
-          add({ phase: "queue", text: `큐의 ${e.side === "back" ? "맨 뒤" : "맨 앞"}에서 후보 (${it.a}, ${it.b})를 꺼냈습니다 (${e.side === "back" ? "주의: 뒤에서 꺼내면 큐(FIFO)가 아니라 스택(LIFO)처럼 동작해요" : "FIFO: 먼저 들어온 후보가 먼저 나옵니다"}). 이제 ${CL(target)} ${S.slotLabel(it.a)}(${it.sa})와 ${S.slotLabel(it.b)}(${it.sb})를 바꿔도 되는지 검사합니다.`, kind: "dequeue" });
+          add({ phase: "queue", text: `큐의 ${e.side === "back" ? "맨 뒤" : "맨 앞"}에서 후보 (${it.a}, ${it.b})를 꺼냈습니다 (${e.side === "back" ? "주의: 뒤에서 꺼내면 큐(FIFO)가 아니라 스택(LIFO)처럼 동작해요" : "FIFO: 먼저 들어온 후보가 먼저 나옵니다"}). 이제 ${CL(target)} ${S.slotLabel(it.a)}(${it.sa})와 ${S.slotLabel(it.b)}(${it.sb})를 바꿔도 되는지 검사합니다. (노란 점선 칸)`, kind: "dequeue" });
           break;
         }
         case "s_push":
@@ -90,7 +93,7 @@
           const ch = e.after.map((v, i) => (v !== e.before[i] ? i : -1)).filter((i) => i >= 0);
           const restore = e.reason === "restore";
           const text = restore
-            ? `${CL(target)} 시간표가 저장해 둔 수정 전 상태로 복원되었습니다.`
+            ? `${CL(target)} 시간표가 저장해 둔 수정 전 상태로 복원되었습니다. 과목 칸이 제자리로 돌아갑니다.`
             : ch.length === 2
               ? `${CL(target)}: ${S.slotLabel(ch[0])} ${e.before[ch[0]]} → ${e.after[ch[0]]}, ${S.slotLabel(ch[1])} ${e.before[ch[1]]} → ${e.after[ch[1]]} (두 칸의 과목을 맞바꿈)`
               : `${CL(target)} 시간표가 바뀌었습니다 (${ch.length}칸).`;
@@ -124,7 +127,7 @@
     return out;
   }
 
-  /* ---------- 화면 ---------- */
+  /* ---------- 제어줄 (시간표 바로 위) ---------- */
   function mount(host) {
     el = host;
     host.innerHTML = `
@@ -139,16 +142,10 @@
         <label class="small">속도 <select id="vzSpeed"><option value="1400">느리게</option><option value="700" selected>보통</option><option value="250">빠르게</option><option value="40">매우 빠르게</option></select></label>
       </div>
       <div class="viz-prog"><input type="range" id="vzRange" min="0" max="0" value="0" disabled><span class="small muted" id="vzCount"></span></div>
-      <div class="viz-msg" id="vzMsg">코드를 실행하면 실제 실행 기록이 여기에 단계별로 재생됩니다.</div>
-      <div class="viz-grid">
-        <div class="viz-box" data-p="sort"><h5>① 선택 정렬 <small>세 학급 점수를 낮은 순으로</small></h5><div class="viz-sort" id="vzSort"></div></div>
-        <div class="viz-box" data-p="queue"><h5>② 큐 (FIFO) <small>개선 후보 줄 세우기</small></h5><div id="vzQueue"></div></div>
-        <div class="viz-box" data-p="stack"><h5>③ 스택 (LIFO) <small>수정 전 상태 저장·복원</small></h5><div id="vzStack"></div></div>
-      </div>
-      <div class="viz-box wide" data-p="swap"><h5>④ 시간표 <small>과목이 이동하면 바뀐 칸에 테두리가 표시됩니다</small></h5><div id="vzMove" class="viz-move"></div><div id="vzTT"></div></div>
-      <div class="viz-box wide" data-p="judge"><h5>⑤ 점수 <small>수정 전(초기) vs 지금 · 평균은 높을수록, 표준편차는 낮을수록 좋아요</small></h5><div id="vzScore"></div></div>`;
+      <div class="viz-msg" id="vzMsg">코드를 실행하면 아래 1·2·3반 시간표가 실제 실행 기록을 따라 직접 움직입니다. (정렬 → 큐 → 스택 → 과목 이동)</div>
+      <div class="viz-info small" id="vzInfo"></div>`;
     const $ = (s) => host.querySelector(s);
-    $("#vzStart").onclick = () => { if (!steps.length) { ctx && ctx.rerun && ctx.rerun(); return; } go(0); play(); };
+    $("#vzStart").onclick = () => { if (!steps.length) { ctx.rerun && ctx.rerun(); return; } go(0); play(); };
     $("#vzPause").onclick = () => (playing ? pause() : play());
     $("#vzNext").onclick = () => { pause(); go(idx + 1); };
     $("#vzPrev").onclick = () => { pause(); go(idx - 1); };
@@ -159,106 +156,126 @@
       go(k);
     };
     $("#vzFinal").onclick = () => { pause(); go(steps.length - 1); };
-    $("#vzRerun").onclick = () => { pause(); ctx && ctx.rerun && ctx.rerun(); };
+    $("#vzRerun").onclick = () => { pause(); ctx.rerun && ctx.rerun(); };
     $("#vzRange").oninput = (ev) => { pause(); go(Number(ev.target.value)); };
     $("#vzSpeed").onchange = () => { if (playing) { pause(); play(); } };
-    // 선택 정렬 카드는 한 번만 만들어 두고 위치만 옮겨 교환 애니메이션을 보여 준다
-    $("#vzSort").innerHTML = [0, 1, 2].map((c) => `<div class="vz-card" data-c="${c}"><b>${CL(c)}</b><span class="vz-sc"></span><em></em></div>`).join("");
   }
 
+  const speed = () => (el && el.querySelector("#vzSpeed") ? Number(el.querySelector("#vzSpeed").value) : 700);
+
   function play() {
-    if (!steps.length) return;
+    if (!steps.length || !el) return;
     if (idx >= steps.length - 1) go(0);
     playing = true; el.querySelector("#vzPause").textContent = "⏸ 일시정지"; el.querySelector("#vzPause").disabled = false;
     const tick = () => {
       if (!playing) return;
       if (idx >= steps.length - 1) { pause(); return; }
       go(idx + 1);
-      timer = setTimeout(tick, Number(el.querySelector("#vzSpeed").value));
+      timer = setTimeout(tick, speed());
     };
-    timer = setTimeout(tick, Number(el.querySelector("#vzSpeed").value));
+    timer = setTimeout(tick, speed());
   }
   function pause() {
     playing = false; clearTimeout(timer);
-    const b = el.querySelector("#vzPause");
+    const b = el && el.querySelector("#vzPause");
     if (b) { b.textContent = steps.length && idx < steps.length - 1 ? "▶ 이어서 재생" : "⏸ 일시정지"; b.disabled = !steps.length || idx >= steps.length - 1; }
   }
 
   function go(k) {
+    const prev = idx;
     idx = Math.max(0, Math.min(steps.length - 1, k));
-    render(steps[idx]);
+    render(steps[idx], idx === prev + 1);
     if (idx >= steps.length - 1 && playing) pause();
   }
 
-  const slotCell = (a) => `${S.slotLabel(a)}`;
+  /* ---------- 시간표 직접 애니메이션 ---------- */
+  function badge(st, c, rank) {
+    const out = [];
+    const sel = st.sel;
+    if (st.phase === "sort" && sel) {
+      if (sel.done && sel.order[0] === c) out.push("개선 대상");
+      else if (sel.cmp.includes(c)) out.push("비교 중");
+      else if (sel.swapped.includes(c)) out.push("교환");
+      out.push(`${rank + 1}번째`);
+    } else if (st.target === c && st.phase !== "init" && st.phase !== "final") {
+      out.push("개선 대상");
+      if (st.kind === "push") out.push(`스택 push (높이 ${st.stack.length})`);
+      else if (st.kind === "pop") out.push(`스택 pop → 복원 (높이 ${st.stack.length})`);
+      else if (st.kind === "dequeue") out.push("큐에서 후보 꺼냄");
+      else if (st.kind === "skip") out.push("후보 건너뜀");
+      else if (st.kind === "keep") out.push("점수 개선 → 유지");
+      else if (st.kind === "revert") out.push("개선 안 됨 → 복원 예정");
+      else if (st.stack.length) out.push(`스택 ${st.stack.length}`);
+    }
+    return out;
+  }
 
-  function render(st) {
-    const q = (s) => el.querySelector(s);
+  function render(st, animate) {
+    if (!st) return;
+    const q = (s) => (el ? el.querySelector(s) : null);
     const ev = evalOf(st.scheds), ev0 = evalOf(ctx.init);
-    q("#vzRange").value = idx; q("#vzRange").max = steps.length - 1; q("#vzRange").disabled = false;
-    q("#vzCount").textContent = `${idx} / ${steps.length - 1} 단계${st.round ? " · " + st.round + "라운드" : ""}`;
-    ["#vzNext", "#vzCand", "#vzFinal"].forEach((s) => (q(s).disabled = idx >= steps.length - 1));
-    q("#vzPrev").disabled = idx <= 0;
-    q("#vzMsg").innerHTML = `<b>${st.phase === "init" ? "준비" : st.phase === "final" ? "완료" : "현재 단계"}</b> ${esc(st.text)}` + (st.detail === false ? "" : "");
-    el.querySelectorAll(".viz-box").forEach((b) => b.classList.toggle("active", b.dataset.p === st.phase || (st.phase === "round" && b.dataset.p === "sort")));
+    if (q("#vzRange")) {
+      q("#vzRange").value = idx; q("#vzRange").max = steps.length - 1; q("#vzRange").disabled = false;
+      q("#vzCount").textContent = `${idx} / ${steps.length - 1} 단계${st.round ? " · " + st.round + "라운드" : ""}`;
+      ["#vzNext", "#vzCand", "#vzFinal"].forEach((s) => (q(s).disabled = idx >= steps.length - 1));
+      q("#vzPrev").disabled = idx <= 0;
+      q("#vzMsg").innerHTML = `<b>${st.phase === "init" ? "준비" : st.phase === "final" ? "완료" : { sort: "선택 정렬", queue: "큐", stack: "스택", swap: "과목 이동", judge: "점수 판정", round: "라운드" }[st.phase] || "현재 단계"}</b> ${esc(st.text)}`;
+      const qn = st.queue.slice(0, 4).map((it) => `(${it.a},${it.b})`).join(" ");
+      q("#vzInfo").innerHTML = `큐(FIFO) 길이 <b>${st.queue.length}</b>${qn ? " · 앞쪽 " + esc(qn) + (st.queue.length > 4 ? " …" : "") : ""} &nbsp;|&nbsp; 스택(LIFO) 높이 <b>${st.stack.length}</b>` +
+        (st.judge ? ` &nbsp;|&nbsp; <span class="${st.judge.improved ? "ok-t" : "bad-t"}">${esc(CL(st.target))} ${st.judge.best}점 → ${st.judge.score}점 ${st.judge.improved ? "개선 ✔" : "개선 안 됨 ✘"}</span>` : "") +
+        ` &nbsp;|&nbsp; 평균 ${ev.avg} (초기 ${ev0.avg}) · 표준편차 ${ev.sd} (초기 ${ev0.sd})`;
+    }
+    const live = document.querySelector("#live4");
+    if (!live) return;
 
-    // ① 선택 정렬
-    const order = st.sel ? st.sel.order : [0, 1, 2];
-    const scores = st.sel ? st.sel.scores : ev.classScores;
-    el.querySelectorAll("#vzSort .vz-card").forEach((card) => {
-      const c = Number(card.dataset.c), pos = order.indexOf(c);
-      card.style.left = `calc(${pos} * 33.333% + 3px)`;
-      card.querySelector(".vz-sc").textContent = scores[c] + "점";
-      card.classList.toggle("cmp", !!(st.sel && st.sel.cmp.includes(c)));
-      card.classList.toggle("sw", !!(st.sel && st.sel.swapped.includes(c)));
-      card.classList.toggle("target", !!(st.sel && st.sel.done && order[0] === c));
-      card.querySelector("em").textContent = st.sel && st.sel.done && order[0] === c ? "개선 대상" : st.sel && st.sel.cmp.includes(c) ? "비교 중" : pos === 0 && st.sel && st.sel.done ? "" : `${pos + 1}번째`;
+    // 이동 전 위치 기록 (FLIP)
+    const oldRects = {};
+    live.querySelectorAll(".sched[data-c]").forEach((n) => (oldRects[n.dataset.c] = n.getBoundingClientRect()));
+
+    live.innerHTML = root.App.schedulesHTML(st.scheds, ev, st.ref);
+    live.classList.toggle("restoring", st.kind === "restore");
+    const order = st.phase === "sort" && st.sel ? st.sel.order : [0, 1, 2];
+    const D = root.App.deltaHTML;
+    live.querySelectorAll(".sched[data-c]").forEach((n) => {
+      const c = Number(n.dataset.c), rank = order.indexOf(c);
+      n.style.order = rank;
+      n.classList.toggle("vz-cmp", !!(st.phase === "sort" && st.sel && st.sel.cmp.includes(c)));
+      n.classList.toggle("vz-sw", !!(st.phase === "sort" && st.sel && st.sel.swapped.includes(c)));
+      n.classList.toggle("vz-tg", (st.phase === "sort" ? !!(st.sel && st.sel.done && st.sel.order[0] === c) : st.target === c && st.phase !== "init" && st.phase !== "final"));
+      const h = n.querySelector("h5");
+      const bs = badge(st, c, rank);
+      h.innerHTML = `<span>${esc(CL(c))}${bs.map((b) => ` <em class="vz-badge">${esc(b)}</em>`).join("")}</span><span class="muted">${ev.classScores[c]}점 ${D(ev.classScores[c], ev0.classScores[c])}</span>`;
     });
 
-    // ② 큐
-    const MAXQ = 6;
-    const qs = st.queue.slice(0, MAXQ);
-    q("#vzQueue").innerHTML =
-      `<div class="vz-qrow"><span class="vz-end">앞(꺼냄) ◀</span>${qs.length ? qs.map((it) => `<div class="vz-q">(${it.a}, ${it.b})<small>${esc(it.sa)} ↔ ${esc(it.sb)}</small></div>`).join("") : "<span class='muted small'>비어 있음</span>"}${st.queue.length > MAXQ ? `<span class="vz-more">… +${st.queue.length - MAXQ}</span>` : ""}<span class="vz-end">◀ 뒤(추가)</span></div>` +
-      `<div class="small muted">큐 길이 ${st.queue.length}${st.newCount ? ` · 방금 ${st.newCount}개 추가(뒤쪽)` : ""}</div>` +
-      `<div class="vz-cur ${st.kind === "skip" ? "bad" : ""}"><b>검토 중인 후보</b> ${st.cur ? `${CL(st.cur.cls)} (${st.cur.a}, ${st.cur.b}) · ${esc(slotCell(st.cur.a))} <b>${esc(st.cur.sa)}</b> ↔ ${esc(slotCell(st.cur.b))} <b>${esc(st.cur.sb)}</b> ${st.kind === "skip" ? "→ 규칙 위반, 건너뜀" : ""}` : "<span class='muted'>없음</span>"}</div>`;
-    if (st.kind === "dequeue") q("#vzQueue .vz-cur").classList.add("enter");
+    // 후보 칸 표시 (큐에서 꺼낸 두 칸)
+    if (st.cur && st.target != null && ["queue", "stack", "judge", "swap"].includes(st.phase)) {
+      const sc = live.querySelector(`.sched[data-c="${st.target}"]`);
+      [st.cur.a, st.cur.b].forEach((i) => { const td = sc && sc.querySelector(`td[data-i="${i}"]`); if (td) td.classList.add(st.kind === "skip" ? "cand-bad" : "cand"); });
+    }
 
-    // ③ 스택
-    const top = st.stack.slice(-6).reverse();
-    q("#vzStack").innerHTML =
-      (top.length ? top.map((it, n) => `<div class="vz-s ${n === 0 ? "top" : ""} ${n === 0 && st.kind === "push" ? "enter" : ""}"><b>#${it.size}</b> ${CL(it.cls)} 수정 전 저장<small>${it.a != null ? esc(slotCell(it.a)) + " ↔ " + esc(slotCell(it.b)) : ""}</small></div>`).join("") : "<span class='muted small'>비어 있음</span>") +
-      `<div class="small muted">스택 높이 ${st.stack.length}${st.stack.length > 6 ? " (위쪽 6개만 표시)" : ""} · 맨 위가 가장 먼저 꺼내집니다</div>` +
-      (st.kind === "pop" ? "<div class='vz-note bad'>⟲ pop → 이전 상태로 복원</div>" : "");
-
-    // ④ 시간표 (기존 시간표 컴포넌트 그대로 사용)
-    q("#vzTT").innerHTML = root.App.schedulesHTML(st.scheds, ev, st.ref);
-    if (st.kind === "restore") q("#vzTT").classList.add("restoring"); else q("#vzTT").classList.remove("restoring");
-    q("#vzMove").innerHTML = st.phase === "swap" && st.moved && st.moved.length
-      ? `<b>${esc(CL(st.target))}</b> ${st.kind === "restore" ? "복원" : "과목 이동"}: ` + st.moved.map((i) => `${esc(S.slotLabel(i))} <s>${esc(st.before[i])}</s> → <b>${esc(st.after[i])}</b>`).join(" · ")
-      : "<span class='muted small'>이 단계에서는 시간표가 바뀌지 않았습니다.</span>";
-
-    // ⑤ 점수
-    q("#vzScore").innerHTML = scoreHTML(st, ev, ev0);
-  }
-
-  function scoreHTML(st, ev, ev0) {
-    const D = root.App.deltaHTML;
-    let rows = ev.classScores.map((s, c) => `<tr><td>${CL(c)}</td><td class="num">${ev0.classScores[c]}</td><td class="num">${s}</td><td>${D(s, ev0.classScores[c])}</td><td><div class="vz-bar"><i style="width:${ev0.classScores[c]}%" class="b0"></i><i style="width:${s}%" class="b1"></i></div></td></tr>`).join("");
-    rows += `<tr class="tot"><td>전체 평균</td><td class="num">${ev0.avg}</td><td class="num">${ev.avg}</td><td>${D(ev.avg, ev0.avg)}</td><td></td></tr>`;
-    rows += `<tr class="tot"><td>표준편차</td><td class="num">${ev0.sd}</td><td class="num">${ev.sd}</td><td>${D(ev.sd, ev0.sd, true)}</td><td></td></tr>`;
-    const j = st.judge ? `<div class="vz-judge ${st.judge.improved ? "ok" : "bad"}">${CL(st.target)} 시도 점수 <b>${st.judge.score}</b> vs 수정 전 <b>${st.judge.best}</b> → ${st.judge.improved ? "개선 ✔ 유지" : "개선 안 됨 ✘ 복원"}</div>` : "";
-    return `<div class="split"><div><div class="table-wrap"><table class="data"><thead><tr><th>구분</th><th>수정 전(초기)</th><th>지금</th><th>변화</th><th>점수 막대 <small class="muted">(회색=초기, 파랑=지금)</small></th></tr></thead><tbody>${rows}</tbody></table></div>${j}</div><div>${chart()}</div></div>`;
-  }
-
-  function chart() {
-    const W = 360, H = 120, pad = 22;
-    const pts = [];
-    for (let k = 0; k <= idx; k++) { const e = evalOf(steps[k].scheds); pts.push([k, e.classScores, e.avg]); }
-    const n = Math.max(steps.length - 1, 1);
-    const x = (k) => pad + (k / n) * (W - pad - 6), y = (v) => H - 14 - (Math.max(0, Math.min(100, v)) / 100) * (H - 26);
-    const line = (get, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${pts.map((p) => x(p[0]).toFixed(1) + "," + y(get(p)).toFixed(1)).join(" ")}"/>`;
-    return `<div class="small muted">단계별 점수 변화 (굵은 파란선 = 세 학급 평균)</div><svg viewBox="0 0 ${W} ${H}" class="vz-chart"><line x1="${pad}" y1="${y(0)}" x2="${W - 6}" y2="${y(0)}" stroke="#cbd5e1"/><line x1="${pad}" y1="${y(100)}" x2="${W - 6}" y2="${y(100)}" stroke="#e2e8f0"/><text x="2" y="${y(100) + 4}" font-size="9" fill="#64748b">100</text><text x="6" y="${y(0) + 3}" font-size="9" fill="#64748b">0</text>${[0, 1, 2].map((c, i) => line((p) => p[1][c], ["#94a3b8", "#f59e0b", "#10b981"][i], 1)).join("")}${line((p) => p[2], "#2563eb", 2.2)}</svg><div class="small muted"><span style="color:#94a3b8">━ 1반</span> <span style="color:#f59e0b">━ 2반</span> <span style="color:#10b981">━ 3반</span></div>`;
+    if (!animate || !live.animate) return;
+    const dur = Math.max(160, Math.min(900, speed() * 0.8));
+    // 학급 시간표 블록 이동 (선택 정렬 교환)
+    live.querySelectorAll(".sched[data-c]").forEach((n) => {
+      const o = oldRects[n.dataset.c];
+      if (!o) return;
+      const r = n.getBoundingClientRect(), dx = o.left - r.left, dy = o.top - r.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) n.animate([{ transform: `translate(${dx}px,${dy}px)`, zIndex: 5 }, { transform: "none", zIndex: 5 }], { duration: dur, easing: "ease-in-out" });
+    });
+    // 과목 칸이 직접 날아가 자리 교환 (스택으로 저장해 둔 상태에서 수정 / 복원)
+    if (st.phase === "swap" && st.moved && st.moved.length === 2) {
+      const sc = live.querySelector(`.sched[data-c="${st.target}"]`);
+      const A = sc.querySelector(`td[data-i="${st.moved[0]}"]`), B = sc.querySelector(`td[data-i="${st.moved[1]}"]`);
+      if (A && B) {
+        const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+        const fly = (td, from, to) => {
+          td.style.position = "relative"; td.style.zIndex = 6;
+          const a = td.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(1.12)`, boxShadow: "0 6px 14px rgba(0,0,0,.3)" }, { transform: "none", boxShadow: "0 0 0 rgba(0,0,0,0)" }], { duration: dur * 1.2, easing: "ease-in-out" });
+          a.onfinish = () => { td.style.zIndex = ""; };
+        };
+        fly(A, rb, ra); fly(B, ra, rb);
+      }
+    }
   }
 
   /* ---------- 공개 API ---------- */
@@ -270,9 +287,18 @@
     go(0);
     return steps.length;
   }
-  function init(host, opts) { ctx = Object.assign({}, opts); mount(host); }
-  function setCtx(o) { ctx = Object.assign({}, ctx, o); }
-  function reset() { pause(); steps = []; idx = 0; if (el) mount(el); }
-  root.Viz4 = { init, load, reset, play, pause, setCtx, hasSteps: () => steps.length > 1, _build: build };
+  // 결과 영역이 다시 그려진 뒤 제어줄과 현재 단계를 복구
+  function attach() {
+    const host = document.querySelector("#viz4");
+    if (!host) return;
+    const was = playing;
+    clearTimeout(timer);
+    mount(host);
+    if (ctx.getChecklist) ctx.chk = ctx.getChecklist();
+    if (steps.length) { render(steps[idx], false); if (was) play(); else pause(); }
+  }
+  function init(opts) { ctx = Object.assign({}, opts); }
+  function reset() { pause(); steps = []; idx = 0; }
+  root.Viz4 = { init, load, attach, reset, play, pause, hasSteps: () => steps.length > 1, _build: build };
   if (typeof module !== "undefined" && module.exports) module.exports = root.Viz4;
 })(typeof window !== "undefined" ? window : globalThis);
